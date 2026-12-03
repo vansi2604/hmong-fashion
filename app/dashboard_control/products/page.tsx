@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/auth-context';
 import { Product, ProductCategory, ProductListParams } from '@/types/product';
+import type { CategoryItem } from '@/types/category';
+import { categoryService } from '@/services/category.service';
 import { productService } from '@/services/product.service';
 import {
   formatCurrency,
@@ -21,6 +23,7 @@ export default function DashboardProductsPage() {
 
   // Danh sách sản phẩm & trạng thái tải từ Backend API
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -29,7 +32,6 @@ export default function DashboardProductsPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL'); // ALL | ACTIVE | INACTIVE
   const [stockFilter, setStockFilter] = useState<string>('ALL'); // ALL | IN_STOCK | LOW_STOCK | OUT_OF_STOCK
 
   // Modals state
@@ -54,21 +56,25 @@ export default function DashboardProductsPage() {
     }, 4000);
   };
 
-  // Nạp danh sách sản phẩm trực tiếp từ Backend API (GET /api/v1/products/)
+  // Nạp danh sách sản phẩm đang hoạt động từ Backend API (GET /api/v1/products/?is_active=true)
+  const buildProductQueryParams = useCallback((): ProductListParams => {
+    return {
+      is_active: true,
+      category: selectedCategory === 'ALL' ? undefined : selectedCategory,
+      search: debouncedSearch || undefined,
+      skip: 0,
+      limit: 100,
+    };
+  }, [selectedCategory, debouncedSearch]);
+
   const fetchProducts = useCallback(async () => {
+    if (isAuthLoading || !isAuthenticated || !isStaffOrAdmin) return;
     setIsLoading(true);
     setErrorMessage(null);
 
     try {
-      const params: ProductListParams = {
-        category: selectedCategory === 'ALL' ? undefined : selectedCategory,
-        search: debouncedSearch || undefined,
-        skip: 0,
-        limit: 100,
-      };
-
-      const data = await productService.getProducts(params);
-      setProducts(data || []);
+      const data = await productService.getProducts(buildProductQueryParams());
+      setProducts((data || []).filter((p) => p.is_active));
     } catch (err: unknown) {
       console.error('Lỗi nạp sản phẩm từ Backend API:', err);
       const msg =
@@ -79,21 +85,17 @@ export default function DashboardProductsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCategory, debouncedSearch]);
+  }, [isAuthLoading, isAuthenticated, isStaffOrAdmin, buildProductQueryParams]);
 
   useEffect(() => {
+    if (isAuthLoading || !isAuthenticated || !isStaffOrAdmin) return;
     let ignore = false;
     const load = async () => {
       try {
-        const params: ProductListParams = {
-          category: selectedCategory === 'ALL' ? undefined : selectedCategory,
-          search: debouncedSearch || undefined,
-          skip: 0,
-          limit: 100,
-        };
-        const data = await productService.getProducts(params);
+        const data = await productService.getProducts(buildProductQueryParams());
         if (!ignore) {
-          setProducts(data || []);
+          setProducts((data || []).filter((p) => p.is_active));
+          setErrorMessage(null);
         }
       } catch (err: unknown) {
         console.error('Lỗi nạp sản phẩm từ Backend API:', err);
@@ -116,16 +118,31 @@ export default function DashboardProductsPage() {
     return () => {
       ignore = true;
     };
-  }, [selectedCategory, debouncedSearch]);
+  }, [isAuthLoading, isAuthenticated, isStaffOrAdmin, buildProductQueryParams]);
 
-  // Lọc sản phẩm ở client (Trạng thái hiển thị & Tồn kho)
+  // Nạp danh sách danh mục động từ Backend API
+  useEffect(() => {
+    if (isAuthLoading || !isAuthenticated || !isStaffOrAdmin) return;
+    let ignore = false;
+    categoryService
+      .getCategories({ is_active: true, limit: 200 })
+      .then((data) => {
+        if (!ignore) setCategories(data);
+      })
+      .catch(() => {
+        // Fallback sử dụng enum mặc định nếu chưa tải được
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [isAuthLoading, isAuthenticated, isStaffOrAdmin]);
+
+  // Lọc sản phẩm ở client (chỉ hiển thị sản phẩm đang active & lọc theo tồn kho)
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      // 1. Trạng thái hiển thị (is_active)
-      if (statusFilter === 'ACTIVE' && !p.is_active) return false;
-      if (statusFilter === 'INACTIVE' && p.is_active) return false;
+      if (!p.is_active) return false;
 
-      // 2. Tồn kho
+      // Tồn kho
       const stock = p.stock ?? 0;
       if (stockFilter === 'IN_STOCK' && stock <= 0) return false;
       if (stockFilter === 'LOW_STOCK' && (stock <= 0 || stock > 3)) return false;
@@ -133,7 +150,7 @@ export default function DashboardProductsPage() {
 
       return true;
     });
-  }, [products, statusFilter, stockFilter]);
+  }, [products, stockFilter]);
 
   // Thống kê nhanh KPI
   const stats = useMemo(() => {
@@ -144,29 +161,24 @@ export default function DashboardProductsPage() {
     return { total, activeCount, rentalCount, lowStockCount };
   }, [products]);
 
-  // Xử lý bật/tắt nhanh trạng thái hiển thị (Soft toggle)
+  // Xử lý tạm ẩn (xóa mềm) sản phẩm khỏi danh sách đang mở bán
   const handleToggleStatus = async (product: Product) => {
     const newStatus = !product.is_active;
     try {
       if (!newStatus) {
-        // Tắt = Soft delete (DELETE /api/v1/products/{id})
+        // Tắt = Soft delete (DELETE /api/v1/products/{id}) -> chuyển sang danh sách Inactive
         await productService.softDeleteProduct(product.id);
+        setProducts((prev) => prev.filter((item) => item.id !== product.id));
+        showToast(`Đã tạm ẩn "${product.name}" và chuyển sang mục Sản phẩm đã tạm xóa.`);
       } else {
-        // Bật = Update is_active: true (PUT /api/v1/products/{id})
-        await productService.updateProduct(product.id, { is_active: true });
+        await productService.restoreProduct(product.id);
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === product.id ? { ...item, is_active: true } : item
+          )
+        );
+        showToast(`Đã mở bán lại sản phẩm "${product.name}".`);
       }
-
-      setProducts((prev) =>
-        prev.map((item) =>
-          item.id === product.id ? { ...item, is_active: newStatus } : item
-        )
-      );
-
-      showToast(
-        newStatus
-          ? `Đã mở bán lại sản phẩm "${product.name}".`
-          : `Đã ẩn sản phẩm "${product.name}" khỏi gian hàng bán lẻ.`
-      );
     } catch (err: unknown) {
       const msg =
         (err as { message?: string })?.message ||
@@ -177,6 +189,12 @@ export default function DashboardProductsPage() {
 
   // Callback sau khi Thêm/Sửa sản phẩm thành công
   const handleFormSuccess = (savedProduct: Product) => {
+    if (!savedProduct.is_active) {
+      setProducts((prev) => prev.filter((p) => p.id !== savedProduct.id));
+      showToast(`Đã lưu và chuyển "${savedProduct.name}" sang mục Sản phẩm đã tạm xóa.`);
+      return;
+    }
+
     setProducts((prev) => {
       const exists = prev.some((p) => p.id === savedProduct.id);
       if (exists) {
@@ -193,14 +211,11 @@ export default function DashboardProductsPage() {
 
   // Callback sau khi Xóa sản phẩm thành công
   const handleDeleteSuccess = (deletedId: number | string, isHardDelete: boolean) => {
+    setProducts((prev) => prev.filter((p) => p.id !== deletedId));
     if (isHardDelete) {
-      setProducts((prev) => prev.filter((p) => p.id !== deletedId));
       showToast('Đã xóa vĩnh viễn sản phẩm khỏi cơ sở dữ liệu!');
     } else {
-      setProducts((prev) =>
-        prev.map((p) => (p.id === deletedId ? { ...p, is_active: false } : p))
-      );
-      showToast('Đã chuyển sản phẩm sang chế độ Ẩn (Soft Delete)!');
+      showToast('Đã chuyển sản phẩm sang mục Sản phẩm đã tạm xóa (Inactive)!');
     }
   };
 
@@ -297,7 +312,25 @@ export default function DashboardProductsPage() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/dashboard_control/categories"
+            className="px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5"
+            title="Quản lý danh mục sản phẩm (Thêm, Sửa, Xóa tạm thời, Xóa hẳn)"
+          >
+            <span>🗂️</span>
+            <span>Quản lý danh mục</span>
+          </Link>
+
+          <Link
+            href="/dashboard_control/products-inactive"
+            className="px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5"
+            title="Xem và khôi phục các sản phẩm đã tạm xóa (Inactive)"
+          >
+            <span>🗑️</span>
+            <span>Sản phẩm đã tạm xóa</span>
+          </Link>
+
           <button
             type="button"
             onClick={fetchProducts}
@@ -409,17 +442,6 @@ export default function DashboardProductsPage() {
 
           {/* Nhóm Bộ lọc Dropdowns */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Lọc Trạng thái hiển thị */}
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-xs rounded-xl border border-stone-300 bg-stone-50 text-stone-800 font-semibold focus:outline-none focus:border-amber-700"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">✓ Đang mở bán (Active)</option>
-              <option value="INACTIVE">✗ Đã ẩn (Inactive)</option>
-            </select>
-
             {/* Lọc Tồn kho */}
             <select
               value={stockFilter}
@@ -437,12 +459,21 @@ export default function DashboardProductsPage() {
         {/* Tab Lọc Nhanh Danh Mục Chuẩn */}
         <div className="pt-2 border-t border-stone-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs font-semibold">
           <span className="text-stone-400 text-[11px] mr-1 hidden sm:inline">Danh mục:</span>
-          {[
-            { id: 'ALL', label: 'Tất cả' },
-            { id: ProductCategory.TRADITIONAL, label: "Truyền thống H'Mông (TRADITIONAL)" },
-            { id: ProductCategory.MODERN, label: 'Cách tân hiện đại (MODERN)' },
-            { id: ProductCategory.ACCESSORIES, label: 'Phụ kiện & Bạc (ACCESSORIES)' },
-          ].map((tab) => {
+          {(categories.length > 0
+            ? [
+                { id: 'ALL', label: 'Tất cả' },
+                ...categories.map((c) => ({
+                  id: c.slug,
+                  label: `${c.icon ? `${c.icon} ` : ''}${c.name}${c.code ? ` (${c.code})` : ''}`,
+                })),
+              ]
+            : [
+                { id: 'ALL', label: 'Tất cả' },
+                { id: ProductCategory.TRADITIONAL, label: "Truyền thống H'Mông (TRADITIONAL)" },
+                { id: ProductCategory.MODERN, label: 'Cách tân hiện đại (MODERN)' },
+                { id: ProductCategory.ACCESSORIES, label: 'Phụ kiện & Bạc (ACCESSORIES)' },
+              ]
+          ).map((tab) => {
             const isActive = selectedCategory === tab.id;
             return (
               <button
@@ -517,7 +548,6 @@ export default function DashboardProductsPage() {
                         onClick={() => {
                           setSearchQuery('');
                           setSelectedCategory('ALL');
-                          setStatusFilter('ALL');
                           setStockFilter('ALL');
                         }}
                         className="text-amber-800 hover:underline font-bold text-xs"
@@ -573,12 +603,31 @@ export default function DashboardProductsPage() {
 
                       {/* Cột 2: Danh mục */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${catStyle.bg}`}
-                        >
-                          <span>{catStyle.icon}</span>
-                          <span>{getCategoryLabel(prod.category)}</span>
-                        </span>
+                        {prod.primary_category ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${catStyle.bg}`}
+                            >
+                              <span>{prod.primary_category.icon || catStyle.icon}</span>
+                              <span>{prod.primary_category.name}</span>
+                            </span>
+                            {(prod.categories?.length ?? 0) > 1 && (
+                              <span
+                                className="px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 border border-stone-200 text-[10px] font-bold"
+                                title={(prod.categories || []).map((c) => c.name).join(', ')}
+                              >
+                                +{(prod.categories?.length ?? 1) - 1}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${catStyle.bg}`}
+                          >
+                            <span>{catStyle.icon}</span>
+                            <span>{getCategoryLabel(prod.category)}</span>
+                          </span>
+                        )}
                       </td>
 
                       {/* Cột 3: Giá Mua Đứt */}
@@ -661,11 +710,13 @@ export default function DashboardProductsPage() {
         isOpen={isFormModalOpen}
         onClose={() => setIsFormModalOpen(false)}
         productToEdit={productToEdit}
+        availableCategories={categories}
         onSuccess={handleFormSuccess}
       />
 
       {/* Dialog Xóa Sản Phẩm (Soft Delete vs Hard Delete với 409 Conflict) */}
       <ProductDeleteDialog
+        key={productToDelete?.id ?? 'none'}
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         product={productToDelete}

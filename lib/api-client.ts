@@ -145,10 +145,17 @@ async function baseFetch<T>(
 
     let data: T;
     const contentType = response.headers.get('content-type');
-    if (contentType && contentType.includes('application/json')) {
-      data = (await response.json()) as T;
+    if (response.status === 204 || response.status === 205) {
+      data = undefined as unknown as T;
     } else {
-      data = (await response.text()) as unknown as T;
+      const rawText = await response.text();
+      if (!rawText.trim()) {
+        data = undefined as unknown as T;
+      } else if (contentType && contentType.includes('application/json')) {
+        data = JSON.parse(rawText) as T;
+      } else {
+        data = rawText as unknown as T;
+      }
     }
 
     // 3. Nếu HTTP thành công (200 - 299)
@@ -225,6 +232,7 @@ async function baseFetch<T>(
           const publicPaths = ['/', '/login', '/register', '/tracking', '/products', '/tailors', '/rentals'];
           const currentPath = window.location.pathname;
           if (!publicPaths.some((p) => currentPath === p || currentPath.startsWith('/products/'))) {
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
           }
         }

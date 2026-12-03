@@ -6,16 +6,28 @@ import { formatVND } from "@/lib/utils";
 import { apiClient } from "@/lib/api-client";
 import type { Order } from "@/types/api";
 
+interface OrderItem {
+  name: string;
+  size: string;
+  qty: number;
+  price: number;
+}
+
+interface DashboardOrder extends Order {
+  deposit_amount?: number;
+  deposit_status?: string;
+  items?: OrderItem[];
+}
+
 export default function DashboardOrdersPage() {
   const [selectedStatusTab, setSelectedStatusTab] = useState<string>("ALL");
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<DashboardOrder | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
-  const [statusUpdateVal, setStatusUpdateVal] = useState<string>("");
 
   // Dữ liệu mẫu phong phú tương thích cấu trúc Order từ API
-  const [orders, setOrders] = useState<any[]>([
+  const [orders, setOrders] = useState<DashboardOrder[]>([
     {
       id: 101,
       order_code: "HMOOB-20261113-88A1",
@@ -176,14 +188,14 @@ export default function DashboardOrdersPage() {
     };
   }, [orders]);
 
-  const handleUpdateStatus = (newStatus: string) => {
+  const handleUpdateStatus = (newStatus: Order["status"]) => {
     if (!selectedOrder) return;
     setOrders((prev) =>
       prev.map((ord) =>
         ord.id === selectedOrder.id ? { ...ord, status: newStatus } : ord
       )
     );
-    setSelectedOrder((prev: any) => ({ ...prev, status: newStatus }));
+    setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
   };
 
   const getStatusBadge = (status: string) => {
@@ -364,7 +376,6 @@ export default function DashboardOrdersPage() {
                           type="button"
                           onClick={() => {
                             setSelectedOrder(order);
-                            setStatusUpdateVal(order.status);
                             setIsDetailModalOpen(true);
                           }}
                           className="hover:text-amber-800 hover:underline text-left cursor-pointer"
@@ -408,7 +419,7 @@ export default function DashboardOrdersPage() {
 
                       <td className="py-3.5 px-4 max-w-xs truncate text-stone-700">
                         {order.items && order.items.length > 0 ? (
-                          order.items.map((it: any) => it.name).join(", ")
+                          order.items.map((it) => it.name).join(", ")
                         ) : (
                           <span className="text-stone-400 italic">{order.notes || "Chi tiết đơn hàng"}</span>
                         )}
@@ -452,7 +463,6 @@ export default function DashboardOrdersPage() {
                           type="button"
                           onClick={() => {
                             setSelectedOrder(order);
-                            setStatusUpdateVal(order.status);
                             setIsDetailModalOpen(true);
                           }}
                           className="px-3 py-1 bg-stone-900 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
@@ -515,7 +525,7 @@ export default function DashboardOrdersPage() {
                 <div className="pt-2 border-t border-stone-200 text-stone-600">
                   <span className="text-stone-400 block mb-0.5">Ghi chú từ khách:</span>
                   <p className="italic bg-white p-2 rounded-lg border border-stone-200">
-                    "{selectedOrder.notes}"
+                    &ldquo;{selectedOrder.notes}&rdquo;
                   </p>
                 </div>
               )}
@@ -527,7 +537,7 @@ export default function DashboardOrdersPage() {
                 Chuyển Trạng Thái Đơn Hàng:
               </label>
               <div className="grid grid-cols-3 gap-2">
-                {["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "COMPLETED", "CANCELLED"].map(
+                {(["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "COMPLETED", "CANCELLED"] as const).map(
                   (st) => {
                     const badge = getStatusBadge(st);
                     return (

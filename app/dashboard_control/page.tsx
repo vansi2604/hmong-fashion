@@ -52,6 +52,19 @@ export default function DashboardControlPage() {
       primaryActionLabel: "Quản lý kho sản phẩm →",
     },
     {
+      id: "categories",
+      title: "Danh Mục Sản Phẩm",
+      shortDesc:
+        "Quản lý cây danh mục cha-con, mã code, slug SEO, biểu tượng; hỗ trợ xóa tạm thời, khôi phục và xóa vĩnh viễn.",
+      icon: "🗂️",
+      href: "/dashboard_control/categories",
+      badgeText: "Phân cấp N-N",
+      badgeColor: "amber",
+      category: "Kinh Doanh",
+      metrics: { label: "Đồng bộ API", value: "Tức thì" },
+      primaryActionLabel: "Quản lý danh mục →",
+    },
+    {
       id: "tailors",
       title: "Quản Trị May Đo Riêng",
       shortDesc:
@@ -131,16 +144,16 @@ export default function DashboardControlPage() {
     },
     {
       id: "settings",
-      title: "Cài Đặt & Cấu Hình",
+      title: "Cài Đặt & Cấu Hình (Settings)",
       shortDesc:
-        "Cấu hình thông tin sàn Hmong.Mall, số tài khoản ngân hàng nhận cọc may đo, bảng giá vận chuyển viễn thông vùng cao.",
+        "Bật/tắt hiển thị các mục trong HomePage setting (Trust Badges, Kho Voucher), Navbar (Top Utility Bar) và cấu hình thông tin cửa hàng.",
       icon: "⚙️",
       href: "/dashboard_control/settings",
-      badgeText: "Cấu hình",
-      badgeColor: "stone",
+      badgeText: "3 công tắc",
+      badgeColor: "purple",
       category: "Hệ Thống",
-      metrics: { label: "Trạng thái", value: "Sẵn sàng" },
-      primaryActionLabel: "Thiết lập hệ thống →",
+      metrics: { label: "Cấu hình", value: "Tức thì" },
+      primaryActionLabel: "Mở Settings →",
     },
   ];
 

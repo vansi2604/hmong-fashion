@@ -25,7 +25,7 @@ export function MediaDeleteDialog({
       <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4">
         {/* Header cảnh báo */}
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-xl flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-xl shrink-0">
             ⚠️
           </div>
           <div>
@@ -42,7 +42,7 @@ export function MediaDeleteDialog({
         <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 text-xs space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-stone-500">Tên tệp:</span>
-            <span className="font-semibold text-stone-900 truncate max-w-[200px]">
+            <span className="font-semibold text-stone-900 truncate max-w-50">
               {file.filename}
             </span>
           </div>

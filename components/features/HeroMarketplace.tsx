@@ -1,14 +1,27 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useSettings } from "@/contexts/settings-context";
+import {
+  DEFAULT_SITE_SETTINGS,
+  resolveSiteImageUrl,
+} from "@/config/site-settings";
+
+const SERVICE_GUARANTEES = [
+  { icon: "🚚", title: "Miễn Phí Vận Chuyển", desc: "Đơn từ 300.000₫" },
+  { icon: "🛡️", title: "Đổi Trả 7 Ngày", desc: "Miễn phí nếu lỗi sản phẩm" },
+  { icon: "✦", title: "100% Vải Lanh Dệt Tay", desc: "Nhuộm chàm tự nhiên" },
+  { icon: "🏷️", title: "Voucher Độc Quyền", desc: "Giảm đến 100K cho thành viên" },
+  { icon: "📦", title: "Giao Hàng Toàn Quốc", desc: "Kiểm tra hàng trước khi nhận" },
+];
 
 export function HeroMarketplace() {
-  const serviceGuarantees = [
-    { icon: "🚚", title: "Miễn Phí Vận Chuyển", desc: "Đơn từ 300.000₫" },
-    { icon: "🛡️", title: "Đổi Trả 7 Ngày", desc: "Miễn phí nếu lỗi sản phẩm" },
-    { icon: "✦", title: "100% Vải Lanh Dệt Tay", desc: "Nhuộm chàm tự nhiên" },
-    { icon: "🏷️", title: "Voucher Độc Quyền", desc: "Giảm đến 100K cho thành viên" },
-    { icon: "📦", title: "Giao Hàng Toàn Quốc", desc: "Kiểm tra hàng trước khi nhận" },
-  ];
+  const { settings, isLoaded } = useSettings();
+  const bannerUrl = resolveSiteImageUrl(
+    settings.homepageBannerUrl,
+    DEFAULT_SITE_SETTINGS.homepageBannerUrl
+  );
 
   return (
     <section className="bg-stone-100/70 pt-4 pb-6">
@@ -16,12 +29,13 @@ export function HeroMarketplace() {
         {/* Marketplace Banner Grid (Main banner + 2 right banners) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
           {/* Main Hero Slider / Banner (8 cols) */}
-          <div className="lg:col-span-8 relative rounded-2xl overflow-hidden shadow-sm aspect-16/9 sm:aspect-21/9 lg:aspect-auto lg:h-[380px] bg-stone-900 group">
+          <div className="lg:col-span-8 relative rounded-2xl overflow-hidden shadow-sm aspect-video sm:aspect-21/9 lg:aspect-auto lg:h-95 bg-stone-900 group">
             <Image
-              src="https://images.unsplash.com/photo-1509319117193-57bab727e09d?auto=format&fit=crop&w=1600&q=80"
-              alt="Đại Hội Thời Trang Hmong 2026"
+              src={bannerUrl}
+              alt={settings.websiteName || "Đại Hội Thời Trang Hmong 2026"}
               fill
               priority
+              unoptimized
               sizes="(max-width: 1024px) 100vw, 66vw"
               className="object-cover group-hover:scale-102 transition-transform duration-700 ease-out"
             />
@@ -55,7 +69,7 @@ export function HeroMarketplace() {
             {/* Promo 1: Voucher */}
             <Link
               href="#vouchers"
-              className="relative rounded-2xl overflow-hidden shadow-sm aspect-16/7 sm:aspect-auto lg:h-[182px] bg-gradient-to-r from-amber-900 to-amber-700 p-5 flex flex-col justify-between text-white group"
+              className="relative rounded-2xl overflow-hidden shadow-sm aspect-16/7 sm:aspect-auto lg:h-45.5 bg-linear-to-r from-amber-900 to-amber-700 p-5 flex flex-col justify-between text-white group"
             >
               <div className="relative z-10">
                 <span className="bg-white/20 backdrop-blur-xs text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
@@ -73,7 +87,7 @@ export function HeroMarketplace() {
             {/* Promo 2: Custom Tailoring / Lookbook */}
             <Link
               href="#may-do"
-              className="relative rounded-2xl overflow-hidden shadow-sm aspect-16/7 sm:aspect-auto lg:h-[182px] bg-gradient-to-r from-stone-900 to-stone-800 p-5 flex flex-col justify-between text-white group"
+              className="relative rounded-2xl overflow-hidden shadow-sm aspect-16/7 sm:aspect-auto lg:h-45.5 bg-linear-to-r from-stone-900 to-stone-800 p-5 flex flex-col justify-between text-white group"
             >
               <div className="relative z-10">
                 <span className="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
@@ -91,17 +105,19 @@ export function HeroMarketplace() {
         </div>
 
         {/* E-Commerce Trust Badges Strip (Shopee / Lazada style) */}
-        <div className="mt-4 bg-white rounded-xl p-3 sm:p-4 border border-stone-200 shadow-xs grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
-          {serviceGuarantees.map((item, index) => (
-            <div key={index} className="flex items-center gap-2.5">
-              <span className="text-2xl">{item.icon}</span>
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-stone-900">{item.title}</p>
-                <p className="text-[10px] text-stone-500">{item.desc}</p>
+        {isLoaded && settings.showTrustBadgesStrip && (
+          <div className="mt-4 bg-white rounded-xl p-3 sm:p-4 border border-stone-200 shadow-xs grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+            {SERVICE_GUARANTEES.map((item, index) => (
+              <div key={index} className="flex items-center gap-2.5">
+                <span className="text-2xl">{item.icon}</span>
+                <div className="leading-tight">
+                  <p className="text-xs font-bold text-stone-900">{item.title}</p>
+                  <p className="text-[10px] text-stone-500">{item.desc}</p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

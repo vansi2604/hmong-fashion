@@ -1,0 +1,23 @@
+ Khi bạn chạy bun run lint, Bun sẽ gọi công cụ ESLint (được cấu hình sẵn trong dự án) để kiểm tra toàn bộ mã nguồn. Cụ thể nó soi 3 tầng:
+  ──────
+  ### 1. Kiểm tra lỗi cú pháp (Syntax)
+  • Quên đóng ngoặc }, viết sai từ khóa, sai cấu trúc câu lệnh JavaScript/TypeScript.
+
+  ### 2. Bắt các thói quen xấu & Code thừa (Code Quality)
+
+  • Biến không sử dụng: Khai báo const a = 10 nhưng không dùng ở đâu trong file.
+  • Import thừa: Import component hoặc thư viện vào nhưng không gọi ra dùng.
+  • Code tiềm ẩn bug: So sánh lỏng lẻo (== thay vì ===), viết vòng lặp vô tận.
+
+  ### 3. Kiểm tra các quy tắc chuẩn riêng của Next.js & React
+
+  • Cảnh báo khi bạn dùng thẻ <img> thường thay vì <Image /> (vì làm chậm tải trang).
+  • Cảnh báo khi bạn dùng thẻ <a href="..."> thay vì <Link href="..."> (vì làm mất tính năng chuyển trang mượt không cần F5).
+  • Cảnh báo khi bạn đặt Hook React sai vị trí (ví dụ gọi useState bên trong câu lệnh if hoặc vòng lặp).
+  ──────
+  │ Tip
+  │ Bạn có thể chạy lệnh:
+  │ 
+  │   bun run lint --fix
+  │
+  │ ESLint sẽ tự động sửa luôn các lỗi nhỏ như xóa khoảng trắng thừa, xóa import dư, sửa dấu ngoặc kép/đơn cho bạn.

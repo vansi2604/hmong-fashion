@@ -1,15 +1,27 @@
+"use client";
+
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { useSettings } from "@/contexts/settings-context";
+import {
+  DEFAULT_SITE_SETTINGS,
+  resolveSiteImageUrl,
+} from "@/config/site-settings";
 
 export function HeroBanner() {
+  const { settings } = useSettings();
+  const bannerUrl = resolveSiteImageUrl(
+    settings.homepageBannerUrl,
+    DEFAULT_SITE_SETTINGS.homepageBannerUrl
+  );
+
   return (
     <section className="relative overflow-hidden bg-stone-900 text-white py-24 sm:py-32 lg:py-40">
       {/* Background with gradient and subtle texture */}
       <div
         className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-luminosity scale-105 transition-transform duration-1000 ease-out"
         style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1509319117193-57bab727e09d?auto=format&fit=crop&w=1920&q=80')",
+          backgroundImage: `url('${bannerUrl}')`,
         }}
       />
       <div className="absolute inset-0 bg-linear-to-r from-stone-950 via-stone-950/80 to-transparent" />

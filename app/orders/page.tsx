@@ -3,14 +3,12 @@
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/contexts/auth-context";
 import { formatVND } from "@/lib/utils";
 
 function OrdersContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "tailors";
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const { user, isAuthenticated } = useAuth();
 
   // Dữ liệu mẫu đơn hàng may đo của tôi
   const tailorOrders = [

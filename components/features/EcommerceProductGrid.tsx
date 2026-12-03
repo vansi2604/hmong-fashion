@@ -1,19 +1,28 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ProductCard } from "./ProductCard";
 import type { Product } from "@/types/product";
 
 export interface EcommerceProductGridProps {
   products: Product[];
   title?: string;
+  initialCategory?: string;
+  searchQuery?: string;
 }
+
+const VALID_TABS = ["all", "TRADITIONAL", "MODERN", "ACCESSORIES", "best-seller"];
 
 export function EcommerceProductGrid({
   products,
   title = "GỢI Ý HÔM NAY DÀNH RIÊNG CHO BẠN",
+  initialCategory,
+  searchQuery,
 }: EcommerceProductGridProps) {
-  const [activeTab, setActiveTab] = useState<string>("all");
+  const defaultTab =
+    initialCategory && VALID_TABS.includes(initialCategory) ? initialCategory : "all";
+  const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const [displayCount, setDisplayCount] = useState<number>(12);
 
   const tabs = [
@@ -54,6 +63,21 @@ export function EcommerceProductGrid({
           </span>
         </div>
 
+        {searchQuery && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-stone-700">
+            <span>
+              Tìm thấy <strong className="text-amber-900">{filtered.length}</strong> sản phẩm cho từ khóa{" "}
+              <strong className="text-stone-900">&ldquo;{searchQuery}&rdquo;</strong>
+            </span>
+            <Link
+              href="/products"
+              className="font-semibold text-amber-800 hover:text-amber-950 underline"
+            >
+              Xóa bộ lọc tìm kiếm
+            </Link>
+          </div>
+        )}
+
         {/* E-Commerce Sticky Navigation Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-4">
           {tabs.map((tab) => {
@@ -87,7 +111,9 @@ export function EcommerceProductGrid({
 
         {visibleProducts.length === 0 && (
           <div className="text-center py-12 text-stone-500 text-sm bg-white rounded-xl border border-stone-200 mt-4">
-            Chưa có sản phẩm nào trong danh mục này.
+            {searchQuery
+              ? `Không tìm thấy sản phẩm nào khớp với "${searchQuery}".`
+              : "Chưa có sản phẩm nào trong danh mục này."}
           </div>
         )}
 

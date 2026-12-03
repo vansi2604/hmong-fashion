@@ -63,7 +63,7 @@ export const mediaService = {
             try {
               const resData: MediaFile = JSON.parse(xhr.responseText);
               resolve(resData);
-            } catch (err) {
+            } catch {
               reject(new Error('Lỗi phân tích phản hồi từ máy chủ.'));
             }
           } else {

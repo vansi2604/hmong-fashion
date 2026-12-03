@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useCallback } from 'react';
+import Image from 'next/image';
+import { getErrorMessage } from '@/lib/errors';
 import { useDropzone, FileRejection } from '@/lib/use-dropzone';
 import { mediaService } from '@/services/media.service';
-import { MediaFile, MediaFolder, MediaType, formatBytes } from '@/types/media';
+import { MediaFile, MediaFolder, formatBytes } from '@/types/media';
 
 interface UploadItem {
   id: string;
@@ -95,8 +97,8 @@ export function MediaDropzone({
                 : i
             )
           );
-        } catch (error: any) {
-          const message = error.message || 'Tải lên thất bại';
+        } catch (error: unknown) {
+          const message = getErrorMessage(error, 'Tải lên thất bại');
           setUploadQueue((prev) =>
             prev.map((i) =>
               i.id === item.id
@@ -113,7 +115,7 @@ export function MediaDropzone({
         onUploadSuccess(successfulUploads);
       }
     },
-    [currentFolder, maxMb, maxSizeBytes, onUploadSuccess]
+    [currentFolder, maxMb, onUploadSuccess]
   );
 
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
@@ -201,11 +203,14 @@ export function MediaDropzone({
                 className="flex items-center gap-3 p-2 rounded-lg bg-stone-50 border border-stone-100 text-xs"
               >
                 {/* Thumbnail nhỏ */}
-                <div className="w-10 h-10 rounded-md bg-stone-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-md bg-stone-200 overflow-hidden shrink-0 flex items-center justify-center">
                   {item.previewUrl ? (
-                    <img
+                    <Image
                       src={item.previewUrl}
                       alt={item.file.name}
+                      width={40}
+                      height={40}
+                      unoptimized
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -218,10 +223,10 @@ export function MediaDropzone({
                 {/* Thông tin file & tiến trình */}
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-stone-900 truncate max-w-[220px] sm:max-w-xs">
+                    <span className="font-medium text-stone-900 truncate max-w-55 sm:max-w-xs">
                       {item.file.name}
                     </span>
-                    <span className="text-[11px] text-stone-500 flex-shrink-0 ml-2">
+                    <span className="text-[11px] text-stone-500 shrink-0 ml-2">
                       {formatBytes(item.file.size)}
                     </span>
                   </div>

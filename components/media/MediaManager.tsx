@@ -69,8 +69,8 @@ export function MediaManager({
     try {
       const data = await mediaService.getList(params);
       setFiles(data);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Không thể tải danh sách tệp tin');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Không thể tải danh sách tệp tin');
     } finally {
       setIsLoading(false);
     }
@@ -178,8 +178,8 @@ export function MediaManager({
         setActiveFile(null);
       }
       setFileToDelete(null);
-    } catch (err: any) {
-      alert(err.message || 'Xóa tệp thất bại');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Xóa tệp thất bại');
     } finally {
       setIsDeleting(false);
     }

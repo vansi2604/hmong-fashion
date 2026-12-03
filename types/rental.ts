@@ -62,10 +62,10 @@ export interface RentalBookingUpdateStatusPayload {
   staff_notes?: string;
 }
 
-export interface RentalQueryParams {
+export type RentalQueryParams = {
   product_id?: number;
   order_status?: RentalStatus;
   customer_phone?: string;
   skip?: number;
   limit?: number;
-}
+};

@@ -3,18 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
+import { useSettings } from "@/contexts/settings-context";
 import { getImageUrl } from "@/lib/api-client";
 import { BrandLogo } from "@/components/common/BrandLogo";
+import { SearchBar } from "@/components/common/SearchBar";
 
 export function Navbar() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const pathname = usePathname();
 
   const { user, isAuthenticated, logout, isStaffOrAdmin } = useAuth();
+  const { settings } = useSettings();
 
   const trendingTags = [
     "Áo khoác thổ cẩm",
@@ -27,30 +27,32 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-stone-200 shadow-xs">
       {/* 1. Top Utility Notification Bar */}
-      <div className="bg-stone-900 text-stone-300 text-xs py-1.5 px-4 sm:px-6 lg:px-8">
-        <div className="container mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3 truncate">
-            <span className="bg-amber-500 text-stone-950 font-extrabold text-[10px] px-1.5 py-0.2 rounded-xs uppercase">
-              HOT
-            </span>
-            <span className="truncate">
-              🚚 Miễn phí vận chuyển toàn quốc cho đơn từ 300K | 🔥 Đặt may đo cá nhân hóa theo số đo
-            </span>
-          </div>
+      {settings.showTopUtilityBar && (
+        <div className="bg-stone-900 text-stone-300 text-xs py-1.5 px-4 sm:px-6 lg:px-8">
+          <div className="container mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-3 truncate">
+              <span className="bg-amber-500 text-stone-950 font-extrabold text-[10px] px-1.5 py-0.2 rounded-xs uppercase">
+                HOT
+              </span>
+              <span className="truncate">
+                🚚 Miễn phí vận chuyển toàn quốc cho đơn từ 300K | 🔥 Đặt may đo cá nhân hóa theo số đo
+              </span>
+            </div>
 
-          <div className="hidden md:flex items-center space-x-6 text-[11px] text-stone-400">
-            <Link href="/tracking" className="hover:text-amber-400 transition-colors">
-              🔍 Tra Cứu Đơn Hàng
-            </Link>
-            <Link href="/tailors" className="hover:text-amber-400 transition-colors">
-              ✂️ Kênh May Đo Thổ Cẩm
-            </Link>
-            <Link href="/rentals" className="hover:text-amber-400 transition-colors">
-              👘 Thuê Trang Phục
-            </Link>
+            <div className="hidden md:flex items-center space-x-6 text-[11px] text-stone-400">
+              <Link href="/tracking" className="hover:text-amber-400 transition-colors">
+                🔍 Tra Cứu Đơn Hàng
+              </Link>
+              <Link href="/tailors" className="hover:text-amber-400 transition-colors">
+                ✂️ Kênh May Đo Thổ Cẩm
+              </Link>
+              <Link href="/rentals" className="hover:text-amber-400 transition-colors">
+                👘 Thuê Trang Phục
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 2. Main E-Commerce Header Bar */}
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
@@ -60,55 +62,11 @@ export function Navbar() {
 
           {/* Large Marketplace Search Bar */}
           <div className="hidden sm:flex flex-1 max-w-3xl xl:max-w-4xl flex-col">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (searchQuery.trim()) {
-                  window.location.href = `/products?search=${encodeURIComponent(searchQuery.trim())}`;
-                }
-              }}
-              className="relative flex items-center rounded-xl border-2 border-stone-800 hover:border-amber-700 focus-within:border-amber-700 bg-stone-50 transition-colors overflow-hidden"
-            >
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm áo khoác thổ cẩm, váy batik sáp ong, may đo riêng..."
-                className="w-full px-4 py-2.5 text-xs sm:text-sm bg-transparent text-stone-900 placeholder-stone-400 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="bg-stone-900 hover:bg-amber-800 text-white px-5 py-2.5 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.5"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-                <span className="hidden md:inline">Tìm Kiếm</span>
-              </button>
-            </form>
-
-            {/* Trending Tags below search */}
-            <div className="flex items-center gap-2 mt-1.5 overflow-x-auto no-scrollbar text-[11px] text-stone-500">
-              <span className="text-stone-400 font-medium">Gợi ý:</span>
-              {trendingTags.map((tag) => (
-                <Link
-                  key={tag}
-                  href={`/products?search=${encodeURIComponent(tag)}`}
-                  className="hover:text-amber-800 whitespace-nowrap transition-colors"
-                >
-                  {tag}
-                </Link>
-              ))}
-            </div>
+            <SearchBar trendingTags={trendingTags} showTrendingBelow />
           </div>
 
           {/* User & Cart Actions */}
-          <div className="flex items-center space-x-3 sm:space-x-5 flex-shrink-0">
+          <div className="flex items-center space-x-3 sm:space-x-5 shrink-0">
             {/* Account dropdown / Login state */}
             {isAuthenticated && user ? (
               <div className="relative">
@@ -137,7 +95,7 @@ export function Navbar() {
                     <span className="text-[10px] text-stone-400 font-semibold leading-none">
                       Xin chào,
                     </span>
-                    <span className="text-xs font-bold text-stone-900 leading-tight truncate max-w-[100px]">
+                    <span className="text-xs font-bold text-stone-900 leading-tight truncate max-w-25">
                       {user.profile?.full_name || user.username}
                     </span>
                   </div>
@@ -311,7 +269,7 @@ export function Navbar() {
 
             <div className="flex items-center gap-2 text-amber-900 font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Hỗ trợ nghệ nhân bản địa Sa Pa</span>
+              <span>Chúng tôi luôn lấy chất lượng đặt lên hàng đầu</span>
             </div>
           </div>
         </div>
@@ -320,6 +278,12 @@ export function Navbar() {
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
         <div className="md:hidden border-t border-stone-200 bg-white py-3 px-4 space-y-2">
+          <div className="pb-2">
+            <SearchBar
+              trendingTags={trendingTags}
+              onNavigate={() => setIsMobileMenuOpen(false)}
+            />
+          </div>
           {isAuthenticated && user ? (
             <div className="p-3 bg-stone-50 rounded-xl mb-3 flex items-center justify-between">
               <div>

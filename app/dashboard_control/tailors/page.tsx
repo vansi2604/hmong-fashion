@@ -7,7 +7,7 @@ import { formatVND } from "@/lib/utils";
 export default function DashboardTailorsPage() {
   const [filterStatus, setFilterStatus] = useState("ALL");
 
-  const [tailorOrders, setTailorOrders] = useState([
+  const [tailorOrders] = useState([
     {
       id: 1,
       order_code: "TAILOR-20261113-91C4",
@@ -172,7 +172,7 @@ export default function DashboardTailorsPage() {
               </p>
             </div>
 
-            <p className="text-xs text-stone-600 italic">"{item.notes}"</p>
+            <p className="text-xs text-stone-600 italic">&ldquo;{item.notes}&rdquo;</p>
 
             <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
               <div>

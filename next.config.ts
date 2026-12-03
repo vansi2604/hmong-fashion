@@ -83,6 +83,8 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns,
+    formats: ["image/avif", "image/webp"],
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
   },
   cacheComponents: true,
   partialPrefetching: true,

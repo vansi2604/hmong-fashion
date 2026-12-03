@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/contexts/auth-context";
+import { SettingsProvider } from "@/contexts/settings-context";
 import { StorefrontLayout } from "@/components/common/StorefrontLayout";
 import "./globals.css";
 
@@ -37,9 +38,11 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900">
-        <AuthProvider>
-          <StorefrontLayout>{children}</StorefrontLayout>
-        </AuthProvider>
+        <SettingsProvider>
+          <AuthProvider>
+            <StorefrontLayout>{children}</StorefrontLayout>
+          </AuthProvider>
+        </SettingsProvider>
       </body>
     </html>
   );

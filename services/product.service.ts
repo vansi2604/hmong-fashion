@@ -4,7 +4,6 @@ import {
   ProductCreatePayload,
   ProductListParams,
   ProductUpdatePayload,
-  ProductCategory,
 } from '@/types/product';
 
 /**
@@ -21,10 +20,14 @@ export const productService = {
       const response = await apiClient.get<Product[]>('/products/', {
         params: {
           category: params?.category || undefined,
+          ...(params?.category_id !== undefined ? { category_id: params.category_id } : {}),
           search: params?.search?.trim() || undefined,
           skip: params?.skip ?? 0,
           limit: params?.limit ?? 50,
           ...(params?.is_active !== undefined ? { is_active: params.is_active } : {}),
+          ...(params?.include_inactive !== undefined
+            ? { include_inactive: params.include_inactive }
+            : {}),
         },
       });
       return response.data || [];
@@ -108,6 +111,15 @@ export const productService = {
    */
   async softDeleteProduct(productId: number | string): Promise<void> {
     await apiClient.delete(`/products/${productId}`);
+  },
+
+  /**
+   * [Admin/Staff] Khôi phục sản phẩm đã xóa mềm (Đổi is_active = true)
+   * POST /api/v1/products/{product_id}/restore
+   */
+  async restoreProduct(productId: number | string): Promise<Product> {
+    const response = await apiClient.post<Product>(`/products/${productId}/restore`);
+    return response.data;
   },
 
   /**

@@ -26,17 +26,23 @@ export default function DashboardControlLayout({ children }: DashboardLayoutProp
   const isOverview = pathname === "/dashboard_control";
   const isOrders = pathname?.startsWith("/dashboard_control/orders");
   const isProducts = pathname?.startsWith("/dashboard_control/products");
+  const isCategories = pathname?.startsWith("/dashboard_control/categories");
   const isTailors = pathname?.startsWith("/dashboard_control/tailors") || pathname?.startsWith("/admin/tailors");
   const isRentals = pathname?.startsWith("/dashboard_control/rentals");
   const isMedia = pathname?.startsWith("/dashboard_control/media");
+  const isSettings =
+    pathname === "/dashboard_control/settings" ||
+    pathname?.startsWith("/dashboard_control/settings/");
 
   const navLinks = [
     { href: "/dashboard_control", label: "Tổng quan", icon: "📊", active: isOverview },
     { href: "/dashboard_control/orders", label: "Đơn hàng", icon: "📦", active: isOrders },
     { href: "/dashboard_control/products", label: "Sản phẩm", icon: "👗", active: isProducts },
+    { href: "/dashboard_control/categories", label: "Danh mục", icon: "🗂️", active: isCategories },
     { href: "/dashboard_control/tailors", label: "May đo", icon: "✂️", active: isTailors },
     { href: "/dashboard_control/rentals", label: "Thuê đồ", icon: "👘", active: isRentals },
     { href: "/dashboard_control/media", label: "Media", icon: "📁", active: isMedia },
+    { href: "/dashboard_control/settings", label: "Settings", icon: "⚙️", active: isSettings },
   ];
 
   return (

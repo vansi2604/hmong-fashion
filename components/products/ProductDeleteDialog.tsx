@@ -11,6 +11,7 @@ interface ProductDeleteDialogProps {
   onClose: () => void;
   product: Product | null;
   onSuccess: (deletedId: number | string, isHardDelete: boolean) => void;
+  hardOnly?: boolean;
 }
 
 export function ProductDeleteDialog({
@@ -18,36 +19,53 @@ export function ProductDeleteDialog({
   onClose,
   product,
   onSuccess,
+  hardOnly = false,
 }: ProductDeleteDialogProps) {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.roles?.includes('ROLE_ADMIN'));
 
-  const [deleteMode, setDeleteMode] = useState<'soft' | 'hard'>('soft');
+  const [deleteMode, setDeleteMode] = useState<'soft' | 'hard'>(hardOnly ? 'hard' : 'soft');
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflictDetail, setConflictDetail] = useState<string | null>(null);
 
+  const effectiveMode: 'soft' | 'hard' = hardOnly ? 'hard' : deleteMode;
+
+  const handleClose = () => {
+    setDeleteMode(hardOnly ? 'hard' : 'soft');
+    setIsDeleting(false);
+    setErrorMessage(null);
+    setConflictDetail(null);
+    onClose();
+  };
+
   if (!isOpen || !product) return null;
 
   const handleDelete = async () => {
+    if (effectiveMode === 'hard' && !isAdmin) return;
+
     setIsDeleting(true);
     setErrorMessage(null);
     setConflictDetail(null);
 
     try {
-      if (deleteMode === 'hard') {
+      if (effectiveMode === 'hard') {
         await productService.hardDeleteProduct(product.id);
         onSuccess(product.id, true);
       } else {
         await productService.softDeleteProduct(product.id);
         onSuccess(product.id, false);
       }
-      onClose();
+      handleClose();
     } catch (err: unknown) {
       const isConflict = productService.isHasActiveRentalsError(err);
       if (isConflict) {
         setConflictDetail(
-          `Không thể xóa vĩnh viễn trang phục "${product.name}" vì hiện đang có hợp đồng thuê hoạt động (Đang chờ xác nhận, Đã đặt cọc hoặc Khách đang mặc). Bạn vui lòng dùng chức năng Ẩn sản phẩm thay thế!`
+          `Không thể xóa vĩnh viễn trang phục "${product.name}" vì hiện đang có hợp đồng thuê hoạt động (Đang chờ xác nhận, Đã đặt cọc hoặc Khách đang mặc). ${
+            hardOnly
+              ? 'Sản phẩm hiện vẫn đang ở trạng thái tạm ẩn và sẽ giữ nguyên cho tới khi hoàn tất hợp đồng thuê.'
+              : 'Bạn vui lòng dùng chức năng Ẩn sản phẩm thay thế!'
+          }`
         );
       } else {
         const msg =
@@ -67,21 +85,23 @@ export function ProductDeleteDialog({
         <div className="flex items-start gap-3.5">
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0 ${
-              deleteMode === 'hard'
+              effectiveMode === 'hard'
                 ? 'bg-rose-100 text-rose-700'
                 : 'bg-amber-100 text-amber-800'
             }`}
           >
-            {deleteMode === 'hard' ? '🗑️' : '👁️‍🗨️'}
+            {effectiveMode === 'hard' ? '🗑️' : '👁️‍🗨️'}
           </div>
           <div>
             <h3 className="text-lg font-serif font-black text-stone-900">
-              {deleteMode === 'hard'
+              {effectiveMode === 'hard'
                 ? 'Xóa Vĩnh Viễn Sản Phẩm (Hard Delete)'
                 : 'Xóa Mềm / Ẩn Khỏi Gian Hàng (Soft Delete)'}
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              Chọn phương án gỡ sản phẩm theo đúng quy trình kiểm soát an toàn.
+              {hardOnly
+                ? 'Sản phẩm đang ở trạng thái tạm ẩn. Vui lòng đọc kỹ cảnh báo trước khi xác nhận xóa vĩnh viễn.'
+                : 'Chọn phương án gỡ sản phẩm theo đúng quy trình kiểm soát an toàn.'}
             </p>
           </div>
         </div>
@@ -107,69 +127,97 @@ export function ProductDeleteDialog({
           </div>
         </div>
 
-        {/* Lựa chọn chế độ xóa */}
-        <div className="space-y-2 text-xs">
-          <label className="font-bold text-stone-700 block">Chọn hành động xử lý:</label>
-
-          {/* Option 1: Soft Delete */}
-          <div
-            onClick={() => setDeleteMode('soft')}
-            className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-              deleteMode === 'soft'
-                ? 'border-amber-700 bg-amber-50/50 text-stone-900 shadow-2xs'
-                : 'border-stone-200 hover:border-stone-300 text-stone-600'
-            }`}
-          >
-            <input
-              type="radio"
-              checked={deleteMode === 'soft'}
-              onChange={() => setDeleteMode('soft')}
-              className="mt-0.5 text-amber-700 focus:ring-amber-600"
-            />
-            <div>
-              <span className="font-bold block text-stone-900">
-                1. Ẩn sản phẩm (Xóa mềm - Khuyến nghị)
-              </span>
-              <span className="text-[11px] text-stone-500 block mt-0.5">
-                Chuyển trạng thái <code>is_active = false</code>. Sản phẩm không còn xuất hiện trên gian hàng bán lẻ/cho thuê nhưng vẫn lưu toàn bộ lịch sử đơn hàng và may đo.
-              </span>
+        {/* Lựa chọn chế độ xóa hoặc cảnh báo Hard Delete */}
+        {hardOnly ? (
+          <div className="space-y-2.5 text-xs">
+            <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 space-y-2">
+              <div className="flex items-center gap-2 font-black text-rose-800">
+                <span className="text-base">⚠️</span>
+                <span>CẢNH BÁO: XÓA VĨNH VIỄN SẢN PHẨM</span>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-[11px] text-rose-900 leading-relaxed">
+                <li>
+                  Toàn bộ dữ liệu sản phẩm <strong>&quot;{product.name}&quot;</strong> và liên kết bộ sưu tập ảnh sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu.
+                </li>
+                <li>
+                  Hành động này <strong>KHÔNG THỂ HOÀN TÁC</strong> hoặc khôi phục lại sau khi xác nhận.
+                </li>
+                <li>
+                  Nếu sản phẩm vẫn còn hợp đồng thuê đang hoạt động, hệ thống sẽ tự động chặn xóa để bảo toàn dữ liệu.
+                </li>
+              </ul>
             </div>
-          </div>
 
-          {/* Option 2: Hard Delete (Admin only) */}
-          {isAdmin ? (
+            {!isAdmin && (
+              <div className="p-3 rounded-xl border border-dashed border-stone-200 bg-stone-50 text-[11px] text-stone-500">
+                🔒 Chức năng <strong>Xóa vĩnh viễn (Hard Delete)</strong> chỉ dành riêng cho tài khoản Quản trị viên (<code>ROLE_ADMIN</code>).
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2 text-xs">
+            <label className="font-bold text-stone-700 block">Chọn hành động xử lý:</label>
+
+            {/* Option 1: Soft Delete */}
             <div
-              onClick={() => setDeleteMode('hard')}
+              onClick={() => setDeleteMode('soft')}
               className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                deleteMode === 'hard'
-                  ? 'border-rose-600 bg-rose-50/60 text-rose-950 shadow-2xs'
+                deleteMode === 'soft'
+                  ? 'border-amber-700 bg-amber-50/50 text-stone-900 shadow-2xs'
                   : 'border-stone-200 hover:border-stone-300 text-stone-600'
               }`}
             >
               <input
                 type="radio"
-                checked={deleteMode === 'hard'}
-                onChange={() => setDeleteMode('hard')}
-                className="mt-0.5 text-rose-600 focus:ring-rose-600"
+                checked={deleteMode === 'soft'}
+                onChange={() => setDeleteMode('soft')}
+                className="mt-0.5 text-amber-700 focus:ring-amber-600"
               />
               <div>
-                <span className="font-bold block text-rose-900 flex items-center gap-1.5">
-                  <span>2. Xóa vĩnh viễn khỏi Database (Hard Delete)</span>
-                  <span className="px-1.5 py-0.2 rounded-xs bg-rose-600 text-white text-[9px] font-mono">
-                    ADMIN ONLY
-                  </span>
+                <span className="font-bold block text-stone-900">
+                  1. Ẩn sản phẩm (Xóa mềm - Khuyến nghị)
                 </span>
-                <span className="text-[11px] text-rose-800/80 block mt-0.5">
-                  Xóa sạch bản ghi sản phẩm và album ảnh khỏi máy chủ. Thao tác này <strong>không thể hoàn tác</strong>. Server sẽ chặn xóa nếu đang có khách thuê hoạt động.
+                <span className="text-[11px] text-stone-500 block mt-0.5">
+                  Chuyển trạng thái <code>is_active = false</code>. Sản phẩm không còn xuất hiện trên gian hàng bán lẻ/cho thuê nhưng vẫn lưu toàn bộ lịch sử đơn hàng và may đo.
                 </span>
               </div>
             </div>
-          ) : (
-            <div className="p-3 rounded-xl border border-dashed border-stone-200 bg-stone-50 text-[11px] text-stone-400">
-              🔒 Tùy chọn <strong>Xóa vĩnh viễn (Hard Delete)</strong> chỉ dành riêng cho tài khoản Quản trị viên (<code>ROLE_ADMIN</code>).
-            </div>
-          )}
-        </div>
+
+            {/* Option 2: Hard Delete (Admin only) */}
+            {isAdmin ? (
+              <div
+                onClick={() => setDeleteMode('hard')}
+                className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                  deleteMode === 'hard'
+                    ? 'border-rose-600 bg-rose-50/60 text-rose-950 shadow-2xs'
+                    : 'border-stone-200 hover:border-stone-300 text-stone-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  checked={deleteMode === 'hard'}
+                  onChange={() => setDeleteMode('hard')}
+                  className="mt-0.5 text-rose-600 focus:ring-rose-600"
+                />
+                <div>
+                  <span className="font-bold block text-rose-900 flex items-center gap-1.5">
+                    <span>2. Xóa vĩnh viễn khỏi Database (Hard Delete)</span>
+                    <span className="px-1.5 py-0.2 rounded-xs bg-rose-600 text-white text-[9px] font-mono">
+                      ADMIN ONLY
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-rose-800/80 block mt-0.5">
+                    Xóa sạch bản ghi sản phẩm và album ảnh khỏi máy chủ. Thao tác này <strong>không thể hoàn tác</strong>. Server sẽ chặn xóa nếu đang có khách thuê hoạt động.
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl border border-dashed border-stone-200 bg-stone-50 text-[11px] text-stone-400">
+                🔒 Tùy chọn <strong>Xóa vĩnh viễn (Hard Delete)</strong> chỉ dành riêng cho tài khoản Quản trị viên (<code>ROLE_ADMIN</code>).
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Cảnh báo mã lỗi 409 Conflict: PRODUCT_HAS_ACTIVE_RENTALS */}
         {conflictDetail && (
@@ -181,16 +229,18 @@ export function ProductDeleteDialog({
             <p className="text-[11px] leading-relaxed text-amber-900 font-medium">
               {conflictDetail}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setConflictDetail(null);
-                setDeleteMode('soft');
-              }}
-              className="px-3 py-1.5 rounded-lg bg-amber-800 text-white font-bold text-[11px] hover:bg-amber-900 transition-colors cursor-pointer"
-            >
-              Chuyển sang Xóa mềm (Ẩn sản phẩm) ngay
-            </button>
+            {!hardOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConflictDetail(null);
+                  setDeleteMode('soft');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-800 text-white font-bold text-[11px] hover:bg-amber-900 transition-colors cursor-pointer"
+              >
+                Chuyển sang Xóa mềm (Ẩn sản phẩm) ngay
+              </button>
+            )}
           </div>
         )}
 
@@ -206,17 +256,17 @@ export function ProductDeleteDialog({
           <button
             type="button"
             disabled={isDeleting}
-            onClick={onClose}
+            onClick={handleClose}
             className="px-4 py-2 rounded-xl border border-stone-300 hover:bg-stone-100 text-stone-700 font-semibold text-xs cursor-pointer transition-colors"
           >
             Hủy bỏ
           </button>
           <button
             type="button"
-            disabled={isDeleting}
+            disabled={isDeleting || (effectiveMode === 'hard' && !isAdmin)}
             onClick={handleDelete}
-            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50 ${
-              deleteMode === 'hard'
+            className={`px-5 py-2 rounded-xl text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+              effectiveMode === 'hard'
                 ? 'bg-rose-600 hover:bg-rose-700'
                 : 'bg-amber-700 hover:bg-amber-800'
             }`}
@@ -227,7 +277,7 @@ export function ProductDeleteDialog({
                 <span>Đang xử lý...</span>
               </>
             ) : (
-              <span>{deleteMode === 'hard' ? 'Xác Nhận Xóa Vĩnh Viễn' : 'Xác Nhận Ẩn Sản Phẩm'}</span>
+              <span>{effectiveMode === 'hard' ? 'Xác Nhận Xóa Vĩnh Viễn' : 'Xác Nhận Ẩn Sản Phẩm'}</span>
             )}
           </button>
         </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatVND } from "@/lib/utils";
 
 export default function DashboardRentalsPage() {
-  const [rentals, setRentals] = useState([
+  const [rentals] = useState([
     {
       id: 1,
       booking_code: "RENT-20261113-44E2",

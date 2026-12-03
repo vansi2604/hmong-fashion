@@ -28,10 +28,12 @@ export function MediaInspector({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (file) {
+    if (!file) return;
+    const timer = setTimeout(() => {
       setAltText(file.alt_text || '');
       setUpdateMessage(null);
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [file]);
 
   if (!file) {
@@ -69,8 +71,8 @@ export function MediaInspector({
       onFileUpdated(updated);
       setUpdateMessage('Đã lưu chú thích thành công!');
       setTimeout(() => setUpdateMessage(null), 3000);
-    } catch (err: any) {
-      setUpdateMessage(err.message || 'Lỗi khi cập nhật chú thích');
+    } catch (err: unknown) {
+      setUpdateMessage(err instanceof Error ? err.message : 'Lỗi khi cập nhật chú thích');
     } finally {
       setIsUpdating(false);
     }

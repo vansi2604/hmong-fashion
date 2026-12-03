@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatVND } from "@/lib/utils";
+import { useSettings } from "@/contexts/settings-context";
 import type { Voucher } from "@/types/product";
 
 const VOUCHERS_LIST: Voucher[] = [
@@ -36,7 +37,12 @@ const VOUCHERS_LIST: Voucher[] = [
 ];
 
 export function VoucherStrip() {
+  const { settings } = useSettings();
   const [claimedCodes, setClaimedCodes] = useState<string[]>([]);
+
+  if (!settings.showVoucherStrip) {
+    return null;
+  }
 
   const handleClaim = (code: string) => {
     if (!claimedCodes.includes(code)) {

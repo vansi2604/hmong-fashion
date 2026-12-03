@@ -1,5 +1,5 @@
 import { Product, ProductCategory } from '@/types/product';
-import { BACKEND_SERVER_URL, API_BASE_URL } from '@/lib/api-client';
+import { BACKEND_SERVER_URL } from '@/lib/api-client';
 
 /**
  * Định dạng tiền tệ VND (ví dụ: 150000 -> "150.000 ₫")

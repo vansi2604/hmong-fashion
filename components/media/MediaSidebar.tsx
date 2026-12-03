@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { MediaFolder, MEDIA_FOLDERS_CONFIG } from '@/types/media';
+import { MEDIA_FOLDERS_CONFIG } from '@/types/media';
 
 interface MediaSidebarProps {
   selectedFolder: string | null;

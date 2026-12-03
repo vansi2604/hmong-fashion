@@ -1,8 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useSettings } from "@/contexts/settings-context";
+import {
+  DEFAULT_SITE_SETTINGS,
+  resolveSiteImageUrl,
+} from "@/config/site-settings";
 
 interface BrandLogoProps {
   /** Kích thước biểu tượng logo */
@@ -54,17 +59,32 @@ export function BrandLogo({
   className = "",
   priority = true,
 }: BrandLogoProps) {
+  const { settings } = useSettings();
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
   const currentSize = SIZE_MAP[size] || SIZE_MAP.md;
+
+  const websiteName =
+    settings.websiteName.trim() || DEFAULT_SITE_SETTINGS.websiteName;
+  const resolvedLogoUrl = resolveSiteImageUrl(
+    settings.logoUrl,
+    DEFAULT_SITE_SETTINGS.logoUrl
+  );
+  const effectiveLogoSrc =
+    failedLogoSrc === resolvedLogoUrl
+      ? DEFAULT_SITE_SETTINGS.logoUrl
+      : resolvedLogoUrl;
 
   const logoImage = (
     <div
       className={`relative ${currentSize.container} overflow-hidden bg-[#faf8f5] border border-amber-900/15 shadow-xs flex-shrink-0 group-hover:scale-105 group-hover:shadow-md transition-all duration-200`}
     >
       <Image
-        src="/images/logo.jpg"
-        alt="HMONG Fashion Logo"
+        src={effectiveLogoSrc}
+        alt={`${websiteName} Logo`}
         width={currentSize.pixels}
         height={currentSize.pixels}
+        unoptimized
+        onError={() => setFailedLogoSrc(resolvedLogoUrl)}
         className="w-full h-full object-cover object-center"
         priority={priority}
       />
@@ -78,20 +98,22 @@ export function BrandLogo({
           <span className="font-serif text-sm sm:text-base font-black tracking-wider text-white uppercase leading-none">
             HMONG<span className="text-amber-400">.CONTROL</span>
           </span>
-          <span className="text-[9px] tracking-widest text-stone-400 uppercase font-semibold mt-0.5">
-            Bảng Điều Khiển Quản Trị
+          <span className="text-[9px] tracking-widest text-stone-400 uppercase font-semibold mt-0.5 truncate max-w-44">
+            {websiteName} • Quản Trị
           </span>
         </>
       ) : variant === "auth" ? (
         <>
-          <span className={`font-serif ${currentSize.textTitle} font-black tracking-wider text-stone-900 uppercase leading-none`}>
-            HMONG<span className="text-amber-700">.MALL</span>
+          <span
+            className={`font-serif ${currentSize.textTitle} font-black tracking-wider text-stone-900 uppercase leading-none`}
+          >
+            {websiteName}
           </span>
         </>
       ) : variant === "footer" ? (
         <>
           <span className="font-serif text-2xl font-extrabold tracking-widest text-white uppercase leading-none">
-            H M O N G
+            {websiteName}
           </span>
           <span className="text-[10px] tracking-[0.25em] text-amber-500 uppercase font-sans font-semibold mt-1">
             Fashion & Heritage
@@ -102,7 +124,7 @@ export function BrandLogo({
           <span
             className={`font-serif ${currentSize.textTitle} font-black tracking-wider text-stone-900 group-hover:text-amber-800 transition-colors uppercase leading-none`}
           >
-            HMONG <span className="text-amber-700">SHOP</span>
+            {websiteName}
           </span>
           <span
             className={`${currentSize.textSub} tracking-widest text-stone-500 uppercase font-semibold mt-0.5`}

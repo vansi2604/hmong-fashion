@@ -3,10 +3,41 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { formatVND } from "@/lib/utils";
-import { MOCK_VOUCHERS } from "@/lib/mock-data";
+import type { Voucher } from "@/types/product";
+
+const INITIAL_VOUCHERS: Voucher[] = [
+  {
+    id: "v-01",
+    code: "HMOOB50K",
+    discountText: "GIẢM 50.000₫",
+    minSpend: 499000,
+    expiry: "HSD: 30/11/2026",
+  },
+  {
+    id: "v-02",
+    code: "FREESHIP300K",
+    discountText: "FREESHIP 0Đ",
+    minSpend: 300000,
+    expiry: "HSD: Còn 5 ngày",
+  },
+  {
+    id: "v-03",
+    code: "HMOOB100K",
+    discountText: "GIẢM 100.000₫",
+    minSpend: 1200000,
+    expiry: "HSD: 30/11/2026",
+  },
+  {
+    id: "v-04",
+    code: "TAILOR200K",
+    discountText: "MAY ĐO GIẢM 200K",
+    minSpend: 2500000,
+    expiry: "HSD: Cuối tuần này",
+  },
+];
 
 export default function DashboardVouchersPage() {
-  const [vouchers, setVouchers] = useState(MOCK_VOUCHERS);
+  const [vouchers] = useState<Voucher[]>(INITIAL_VOUCHERS);
 
   return (
     <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">

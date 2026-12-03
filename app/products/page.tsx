@@ -44,12 +44,29 @@ function ProductGridSkeleton() {
   );
 }
 
+interface ProductsSearchParams {
+  search?: string;
+  category?: string;
+}
+
 // Component async chuyên biệt để truy vấn danh sách sản phẩm bên trong Suspense
-async function ProductsGridFeed() {
+async function ProductsGridFeed({
+  searchParams,
+}: {
+  searchParams: Promise<ProductsSearchParams>;
+}) {
+  const resolved = await searchParams;
+  const search = typeof resolved.search === "string" ? resolved.search.trim() : "";
+  const category =
+    typeof resolved.category === "string" ? resolved.category.trim().toUpperCase() : "";
+
   let products: Product[] = [];
 
   try {
-    products = await productService.getProducts({ limit: 100 });
+    products = await productService.getProducts({
+      search: search || undefined,
+      limit: 100,
+    });
   } catch (error) {
     console.error("Lỗi nạp sản phẩm từ API /products/:", error);
     products = [];
@@ -57,13 +74,20 @@ async function ProductsGridFeed() {
 
   return (
     <EcommerceProductGrid
+      key={`${search}-${category}`}
       products={products}
-      title="TẤT CẢ SẢN PHẨM ĐANG MỞ BÁN"
+      initialCategory={category || "all"}
+      searchQuery={search || undefined}
+      title={search ? `KẾT QUẢ TÌM KIẾM: "${search}"` : "TẤT CẢ SẢN PHẨM ĐANG MỞ BÁN"}
     />
   );
 }
 
-export default function ProductsPage() {
+export default function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<ProductsSearchParams>;
+}) {
   return (
     <main className="min-h-screen py-6">
       {/* Breadcrumb & Marketplace Header */}
@@ -99,7 +123,7 @@ export default function ProductsPage() {
 
       {/* Main E-Commerce Grid with Streaming Suspense */}
       <Suspense fallback={<ProductGridSkeleton />}>
-        <ProductsGridFeed />
+        <ProductsGridFeed searchParams={searchParams} />
       </Suspense>
     </main>
   );

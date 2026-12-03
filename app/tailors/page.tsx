@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { tailorService } from "@/services/tailor.service";
 import { mediaService } from "@/services/media.service";
@@ -42,7 +41,6 @@ const SAMPLE_DESIGNS = [
 ];
 
 export default function TailorBookingPage() {
-  const router = useRouter();
   const { user, isAuthenticated } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -171,7 +169,7 @@ export default function TailorBookingPage() {
               ✂️ Nghệ Nhân Sa Pa & Bắc Hà
             </span>
             <h1 className="text-2xl sm:text-4xl font-serif font-black tracking-tight leading-tight">
-              May Đo Trang Phục H'Mông Theo Số Đo Riêng
+              May Đo Trang Phục H&apos;Mông Theo Số Đo Riêng
             </h1>
             <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
               Từng đường kim mũi chỉ được thêu tay tỉ mỉ từ vải lanh dệt thủ công và sáp ong tự nhiên.

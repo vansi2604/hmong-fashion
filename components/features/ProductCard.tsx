@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { formatVND } from "@/lib/utils";
 import type { Product } from "@/types/product";

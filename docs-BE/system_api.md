@@ -54,10 +54,13 @@
       "auth",
       "admin",
       "media",
+      "categories",
       "products",
       "rentals",
       "tailors",
-      "orders"
+      "orders",
+      "cart",
+      "site-settings"
     ]
   }
   ```
@@ -94,6 +97,7 @@ Dưới đây là danh sách đầy đủ tất cả các `error_code` được 
 | :--- | :---: | :--- | :--- |
 | `PRODUCT_NOT_FOUND` | 404 | Không tìm thấy sản phẩm theo ID | Hiển thị trang 404 Not Found hoặc quay về Catalog |
 | `CATEGORY_NOT_FOUND` | 404 | Danh mục không tồn tại | Reset bộ lọc danh mục |
+| `PRODUCT_HAS_ACTIVE_RENTALS` | 409 | Sản phẩm đang có lịch thuê hoạt động, không thể xóa vĩnh viễn | Gợi ý chuyển sang xóa mềm (`is_active = false`) |
 
 ---
 
@@ -142,7 +146,29 @@ Dưới đây là danh sách đầy đủ tất cả các `error_code` được 
 
 ---
 
-### 2.7. Lỗi Chung Hệ Thống (General Validation & Server Errors)
+### 2.7. Nhóm Giỏ Hàng (Cart)
+
+| Mã lỗi (`error_code`) | HTTP Status | Ý nghĩa nghiệp vụ | Hướng xử lý trên Frontend |
+| :--- | :---: | :--- | :--- |
+| `CART_IDENTITY_REQUIRED` | 401 | Thiếu cả Bearer Token và `X-Cart-Token` | Yêu cầu đăng nhập hoặc dùng `guest_token` đã lưu |
+| `CART_ITEM_NOT_FOUND` | 404 | Không tìm thấy dòng sản phẩm trong giỏ | Refresh lại giỏ hàng từ `/api/v1/cart/` |
+| `CART_EMPTY` | 400 | Giỏ hàng trống hoặc chưa chọn sản phẩm để checkout | Hiển thị thông báo giỏ hàng đang trống |
+| `PRODUCT_INACTIVE` | 400 | Sản phẩm đã bị tạm ẩn / ngừng kinh doanh | Hiển thị cảnh báo và yêu cầu xóa/bỏ chọn khi checkout |
+| `PRODUCT_OUT_OF_STOCK` | 400 | Sản phẩm đã hết tồn kho (`stock <= 0`) | Khóa nút thêm vào giỏ / cảnh báo hết hàng |
+| `INSUFFICIENT_STOCK` | 400 | Số lượng yêu cầu vượt quá tồn kho hiện có | Giảm số lượng về mức tối đa cho phép |
+
+---
+
+### 2.8. Nhóm Cài Đặt Trang Web (Site Settings)
+
+| Mã lỗi (`error_code`) | HTTP Status | Ý nghĩa nghiệp vụ | Hướng xử lý trên Frontend |
+| :--- | :---: | :--- | :--- |
+| `SETTING_NOT_FOUND` | 404 | Không tìm thấy biến cài đặt theo ID hoặc `setting_key` | Refresh danh sách hoặc báo không tồn tại |
+| `SETTING_KEY_ALREADY_EXISTS` | 409 | Khóa cài đặt (`setting_key`) đã tồn tại | Báo lỗi trùng khóa tại ô input `setting_key` |
+
+---
+
+### 2.9. Lỗi Chung Hệ Thống (General Validation & Server Errors)
 
 | Mã lỗi (`error_code`) | HTTP Status | Ý nghĩa nghiệp vụ |
 | :--- | :---: | :--- |
@@ -181,6 +207,15 @@ export const ERROR_MESSAGES: Record<string, string> = {
   VIDEO_SIZE_EXCEEDED: "Video tải lên vượt quá dung lượng tối đa cho phép (100MB).",
   UNSUPPORTED_FILE_TYPE: "Định dạng tệp không được hỗ trợ.",
   VALIDATION_ERROR: "Dữ liệu nhập vào chưa đúng định dạng. Vui lòng kiểm tra lại các trường.",
+  SETTING_NOT_FOUND: "Không tìm thấy biến cài đặt yêu cầu.",
+  SETTING_KEY_ALREADY_EXISTS: "Khóa cài đặt (setting_key) đã tồn tại.",
+  CART_IDENTITY_REQUIRED: "Vui lòng đăng nhập hoặc khởi tạo giỏ hàng trước khi thao tác.",
+  CART_ITEM_NOT_FOUND: "Sản phẩm không còn trong giỏ hàng.",
+  CART_EMPTY: "Giỏ hàng hiện đang trống.",
+  PRODUCT_INACTIVE: "Sản phẩm này hiện đang tạm ngừng kinh doanh.",
+  PRODUCT_OUT_OF_STOCK: "Sản phẩm này hiện đã hết hàng.",
+  INSUFFICIENT_STOCK: "Số lượng đặt mua vượt quá số lượng tồn kho hiện có.",
+  PRODUCT_HAS_ACTIVE_RENTALS: "Sản phẩm đang có lịch thuê hoạt động, vui lòng dùng chức năng ẩn sản phẩm.",
   INTERNAL_SERVER_ERROR: "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
 };
 

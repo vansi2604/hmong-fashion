@@ -52,9 +52,9 @@ export interface OrderUpdateStatusPayload {
   payment_status?: PaymentStatus;
 }
 
-export interface OrderQueryParams {
+export type OrderQueryParams = {
   order_type?: OrderType;
   customer_phone?: string;
   skip?: number;
   limit?: number;
-}
+};

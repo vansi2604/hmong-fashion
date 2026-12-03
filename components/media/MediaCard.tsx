@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { MediaFile, MediaType, formatBytes } from '@/types/media';
 import { getImageUrl } from '@/lib/api-client';
 
@@ -22,6 +23,7 @@ export function MediaCard({
   const [copied, setCopied] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const isVideo = file.media_type === MediaType.VIDEO || file.file_type.startsWith('video');
+  const isSvg = file.file_type === 'image/svg+xml' || file.url.toLowerCase().endsWith('.svg');
 
   const fullUrl = getImageUrl(file.url);
 
@@ -71,12 +73,14 @@ export function MediaCard({
             <span className="text-[10px] font-bold text-stone-500 uppercase mt-1">Video</span>
           </div>
         ) : (
-          <img
+          <Image
             src={fullUrl}
             alt={file.alt_text || file.filename}
-            loading="lazy"
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 200px"
+            unoptimized={isSvg}
             onLoad={() => setImageLoaded(true)}
-            className={`relative z-10 w-full h-full object-cover transition-all duration-300 group-hover:scale-105 ${
+            className={`relative z-10 object-cover transition-all duration-300 group-hover:scale-105 ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -102,7 +106,7 @@ export function MediaCard({
         </div>
 
         {/* Hover Action Bar: Copy link & Xem trước phóng to */}
-        <div className="absolute inset-x-0 bottom-0 z-20 p-2 bg-gradient-to-t from-stone-950/80 via-stone-950/40 to-transparent flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute inset-x-0 bottom-0 z-20 p-2 bg-linear-to-t from-stone-950/80 via-stone-950/40 to-transparent flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             type="button"
             onClick={handleCopy}
@@ -134,7 +138,7 @@ export function MediaCard({
           {file.filename}
         </p>
         <div className="flex items-center justify-between text-[11px] text-stone-400">
-          <span className="truncate max-w-[130px]" title={file.folder}>
+          <span className="truncate max-w-32.5" title={file.folder}>
             {file.folder}
           </span>
           <span className="uppercase text-[9px] font-bold text-stone-500 bg-stone-100 px-1 py-0.5 rounded-xs">

@@ -26,16 +26,20 @@ export interface DropzoneState {
   isDragAccept: boolean;
   isDragReject: boolean;
   open: () => void;
-  getRootProps: <T extends React.HTMLAttributes<HTMLElement>>(props?: T) => T & {
-    ref: React.RefObject<any>;
-    onClick: (e: React.MouseEvent) => void;
-    onDragEnter: (e: React.DragEvent) => void;
-    onDragOver: (e: React.DragEvent) => void;
-    onDragLeave: (e: React.DragEvent) => void;
-    onDrop: (e: React.DragEvent) => void;
+  getRootProps: (
+    props?: React.HTMLAttributes<HTMLElement>
+  ) => React.HTMLAttributes<HTMLElement> & {
+    ref: React.RefCallback<HTMLElement>;
+    onClick: (e: React.MouseEvent<HTMLElement>) => void;
+    onDragEnter: (e: React.DragEvent<HTMLElement>) => void;
+    onDragOver: (e: React.DragEvent<HTMLElement>) => void;
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => void;
+    onDrop: (e: React.DragEvent<HTMLElement>) => void;
   };
-  getInputProps: <T extends React.InputHTMLAttributes<HTMLInputElement>>(props?: T) => T & {
-    ref: React.RefObject<any>;
+  getInputProps: (
+    props?: React.InputHTMLAttributes<HTMLInputElement>
+  ) => React.InputHTMLAttributes<HTMLInputElement> & {
+    ref: React.RefObject<HTMLInputElement | null>;
     type: 'file';
     style: React.CSSProperties;
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -88,6 +92,9 @@ export function useDropzone(options: DropzoneOptions = {}): DropzoneState {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
   const dragTargetRef = useRef<EventTarget | null>(null);
+  const setRootRef = useCallback((node: HTMLElement | null) => {
+    rootRef.current = node;
+  }, []);
 
   // Xử lý kiểm tra danh sách file
   const processFiles = useCallback(
@@ -223,37 +230,37 @@ export function useDropzone(options: DropzoneOptions = {}): DropzoneState {
   }, [accept]);
 
   const getRootProps = useCallback(
-    <T extends React.HTMLAttributes<HTMLElement>>(props?: T) => {
+    (props?: React.HTMLAttributes<HTMLElement>) => {
       return {
         ...props,
-        ref: rootRef,
-        onClick: (e: React.MouseEvent) => {
+        ref: setRootRef,
+        onClick: (e: React.MouseEvent<HTMLElement>) => {
           if (props?.onClick) props.onClick(e);
           open();
         },
-        onDragEnter: (e: React.DragEvent) => {
+        onDragEnter: (e: React.DragEvent<HTMLElement>) => {
           if (props?.onDragEnter) props.onDragEnter(e);
           handleDragEnter(e);
         },
-        onDragOver: (e: React.DragEvent) => {
+        onDragOver: (e: React.DragEvent<HTMLElement>) => {
           if (props?.onDragOver) props.onDragOver(e);
           handleDragOver(e);
         },
-        onDragLeave: (e: React.DragEvent) => {
+        onDragLeave: (e: React.DragEvent<HTMLElement>) => {
           if (props?.onDragLeave) props.onDragLeave(e);
           handleDragLeave(e);
         },
-        onDrop: (e: React.DragEvent) => {
+        onDrop: (e: React.DragEvent<HTMLElement>) => {
           if (props?.onDrop) props.onDrop(e);
           handleDrop(e);
         },
       };
     },
-    [handleDragEnter, handleDragLeave, handleDragOver, handleDrop, open]
+    [handleDragEnter, handleDragLeave, handleDragOver, handleDrop, open, setRootRef]
   );
 
   const getInputProps = useCallback(
-    <T extends React.InputHTMLAttributes<HTMLInputElement>>(props?: T) => {
+    (props?: React.InputHTMLAttributes<HTMLInputElement>) => {
       return {
         ...props,
         ref: inputRef,

@@ -38,7 +38,7 @@ export interface TailorOrderResponse {
   customer_address: string | null;
   design_code: string;          // Tên mẫu hoặc mã mẫu (vd: "HMONG_HOA_BAC_HA_02")
   design_image_url: string | null;
-  measurements: Record<string, any>;
+  measurements: MeasurementDetail & Record<string, string | number | undefined>;
   notes: string | null;
   estimated_price: number;
   deposit_amount: number;
@@ -69,10 +69,10 @@ export interface TailorOrderUpdateStatusPayload {
   staff_notes?: string;
 }
 
-export interface TailorQueryParams {
+export type TailorQueryParams = {
   design_code?: string;
   order_status?: TailorOrderStatus;
   customer_phone?: string;
   skip?: number;
   limit?: number;
-}
+};

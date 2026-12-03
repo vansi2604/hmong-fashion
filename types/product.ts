@@ -3,7 +3,9 @@
  * Căn cứ trực tiếp từ docs/FE_SPECS_PRODUCTS.md
  */
 
-// Danh mục sản phẩm chuẩn theo Backend
+import type { CategoryBrief } from '@/types/category';
+
+// Danh mục sản phẩm chuẩn theo Backend (legacy enum tương thích ngược)
 export enum ProductCategory {
   TRADITIONAL = 'TRADITIONAL',
   MODERN = 'MODERN',
@@ -29,7 +31,9 @@ export interface Product {
   price: number;
   rental_price_per_day: number;
   stock: number;
-  category: ProductCategory | string;
+  category: ProductCategory | string | null;
+  categories?: CategoryBrief[];
+  primary_category?: CategoryBrief | null;
   primary_media_id?: number | null;
   primary_image_url?: string | null;
   is_active: boolean;
@@ -69,6 +73,8 @@ export interface ProductCreatePayload {
   rental_price_per_day?: number;
   stock?: number;
   category?: ProductCategory | string;
+  category_ids?: number[];
+  primary_category_id?: number | null;
   primary_media_id?: number | null;
   primary_image_url?: string;
   image_media_ids?: number[];
@@ -83,6 +89,8 @@ export interface ProductUpdatePayload {
   rental_price_per_day?: number;
   stock?: number;
   category?: ProductCategory | string;
+  category_ids?: number[];
+  primary_category_id?: number | null;
   primary_media_id?: number | null;
   primary_image_url?: string;
   is_active?: boolean;
@@ -92,10 +100,12 @@ export interface ProductUpdatePayload {
 // Query parameters tìm kiếm & lọc danh sách
 export interface ProductListParams {
   category?: ProductCategory | string;
+  category_id?: number;
   search?: string;
   skip?: number;
   limit?: number;
   is_active?: boolean;
+  include_inactive?: boolean;
 }
 
 // Interfaces phụ trợ cho Storefront

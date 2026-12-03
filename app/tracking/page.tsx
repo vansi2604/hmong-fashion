@@ -3,7 +3,74 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { formatVND } from "@/lib/utils";
+
+interface TrackingResult {
+  code: string;
+  type: "TAILOR" | "RENTAL" | "BUY";
+  typeLabel: string;
+  customerName: string;
+  item: string;
+  status: string;
+  statusLabel: string;
+  statusColor: string;
+  progressStep: number;
+  date: string;
+  notes: string;
+  estDelivery: string;
+}
+
+function buildTrackingResult(cleanCode: string): TrackingResult {
+  if (cleanCode.startsWith("TAILOR")) {
+    return {
+      code: cleanCode,
+      type: "TAILOR",
+      typeLabel: "Đơn May Đo Cá Nhân Hóa",
+      customerName: "Khách hàng May Đo Sa Pa",
+      item:
+        "Mẫu may: " +
+        (cleanCode.includes("VAY")
+          ? "Váy Nữ H'Mông Hoa Sa Pa"
+          : "Trang Phục Thổ Cẩm Riêng"),
+      status: "IN_PROGRESS",
+      statusLabel: "Nghệ nhân đang dệt & may đo",
+      statusColor: "bg-purple-100 text-purple-900 border-purple-300",
+      progressStep: 2,
+      date: new Date().toLocaleDateString("vi-VN"),
+      notes: "Nghệ nhân bản Tả Van đang hoàn thiện hoa văn thêu tay và đính cườm.",
+      estDelivery: "Dự kiến hoàn tất trong 5-7 ngày tới",
+    };
+  }
+  if (cleanCode.startsWith("RENT")) {
+    return {
+      code: cleanCode,
+      type: "RENTAL",
+      typeLabel: "Đơn Thuê Trang Phục",
+      customerName: "Khách hàng Thuê Đồ",
+      item: "Trọn bộ trang phục chụp ảnh kỷ yếu / du lịch Sa Pa",
+      status: "CONFIRMED",
+      statusLabel: "Đã xác nhận & Giữ đồ sẵn sàng",
+      statusColor: "bg-emerald-100 text-emerald-900 border-emerald-300",
+      progressStep: 1,
+      date: new Date().toLocaleDateString("vi-VN"),
+      notes: "Trang phục đã giặt hấp và chuẩn bị sẵn tại cửa hàng Sa Pa.",
+      estDelivery: "Nhận đồ tại cửa hàng hoặc giao tận nơi theo lịch hẹn",
+    };
+  }
+  return {
+    code: cleanCode,
+    type: "BUY",
+    typeLabel: "Đơn Mua Hàng Trực Tuyến",
+    customerName: "Khách hàng Mua Sắm",
+    item: "Sản phẩm thời trang & phụ kiện thổ cẩm Hmong",
+    status: "SHIPPED",
+    statusLabel: "Đang vận chuyển toàn quốc",
+    statusColor: "bg-blue-100 text-blue-900 border-blue-300",
+    progressStep: 3,
+    date: new Date().toLocaleDateString("vi-VN"),
+    notes: "Kiện hàng đã xuất kho Sa Pa và đang được bưu tá giao tận tay.",
+    estDelivery: "Giao dự kiến trong 1-2 ngày",
+  };
+}
 
 function TrackingContent() {
   const searchParams = useSearchParams();
@@ -12,7 +79,7 @@ function TrackingContent() {
   const [orderCode, setOrderCode] = useState(initialCode);
   const [searchedCode, setSearchedCode] = useState(initialCode);
   const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<any | null>(null);
+  const [result, setResult] = useState<TrackingResult | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
   // Mẫu dữ liệu tra cứu giả lập thông minh theo tiền tố mã
@@ -26,61 +93,30 @@ function TrackingContent() {
     setHasSearched(true);
 
     setTimeout(() => {
-      if (cleanCode.startsWith("TAILOR")) {
-        setResult({
-          code: cleanCode,
-          type: "TAILOR",
-          typeLabel: "Đơn May Đo Cá Nhân Hóa",
-          customerName: "Khách hàng May Đo Sa Pa",
-          item: "Mẫu may: " + (cleanCode.includes("VAY") ? "Váy Nữ H'Mông Hoa Sa Pa" : "Trang Phục Thổ Cẩm Riêng"),
-          status: "IN_PROGRESS",
-          statusLabel: "Nghệ nhân đang dệt & may đo",
-          statusColor: "bg-purple-100 text-purple-900 border-purple-300",
-          progressStep: 2,
-          date: new Date().toLocaleDateString("vi-VN"),
-          notes: "Nghệ nhân bản Tả Van đang hoàn thiện hoa văn thêu tay và đính cườm.",
-          estDelivery: "Dự kiến hoàn tất trong 5-7 ngày tới",
-        });
-      } else if (cleanCode.startsWith("RENT")) {
-        setResult({
-          code: cleanCode,
-          type: "RENTAL",
-          typeLabel: "Đơn Thuê Trang Phục",
-          customerName: "Khách hàng Thuê Đồ",
-          item: "Trọn bộ trang phục chụp ảnh kỷ yếu / du lịch Sa Pa",
-          status: "CONFIRMED",
-          statusLabel: "Đã xác nhận & Giữ đồ sẵn sàng",
-          statusColor: "bg-emerald-100 text-emerald-900 border-emerald-300",
-          progressStep: 1,
-          date: new Date().toLocaleDateString("vi-VN"),
-          notes: "Trang phục đã giặt hấp và chuẩn bị sẵn tại cửa hàng Sa Pa.",
-          estDelivery: "Nhận đồ tại cửa hàng hoặc giao tận nơi theo lịch hẹn",
-        });
-      } else {
-        // Mua sắm thông thường
-        setResult({
-          code: cleanCode,
-          type: "BUY",
-          typeLabel: "Đơn Mua Hàng Trực Tuyến",
-          customerName: "Khách hàng Mua Sắm",
-          item: "Sản phẩm thời trang & phụ kiện thổ cẩm Hmong",
-          status: "SHIPPED",
-          statusLabel: "Đang vận chuyển toàn quốc",
-          statusColor: "bg-blue-100 text-blue-900 border-blue-300",
-          progressStep: 3,
-          date: new Date().toLocaleDateString("vi-VN"),
-          notes: "Kiện hàng đã xuất kho Sa Pa và đang được bưu tá giao tận tay.",
-          estDelivery: "Giao dự kiến trong 1-2 ngày",
-        });
-      }
+      setResult(buildTrackingResult(cleanCode));
       setIsLoading(false);
     }, 450);
   };
 
   useEffect(() => {
-    if (initialCode) {
-      handleSearch();
-    }
+    const cleanCode = initialCode.trim().toUpperCase();
+    if (!cleanCode) return;
+
+    let resultTimer: ReturnType<typeof setTimeout> | undefined;
+    const startTimer = setTimeout(() => {
+      setIsLoading(true);
+      setSearchedCode(cleanCode);
+      setHasSearched(true);
+      resultTimer = setTimeout(() => {
+        setResult(buildTrackingResult(cleanCode));
+        setIsLoading(false);
+      }, 450);
+    }, 0);
+
+    return () => {
+      clearTimeout(startTimer);
+      if (resultTimer) clearTimeout(resultTimer);
+    };
   }, [initialCode]);
 
   const steps = [

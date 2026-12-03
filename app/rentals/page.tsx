@@ -33,7 +33,7 @@ export default function RentalsStorefrontPage() {
   });
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [depositAmount, setDepositAmount] = useState(300000);
+  const [depositAmount] = useState(300000);
 
   // Availability Check State
   const [isChecking, setIsChecking] = useState(false);
@@ -68,10 +68,12 @@ export default function RentalsStorefrontPage() {
 
   // Prefill thông tin user nếu đã đăng nhập
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    const timer = setTimeout(() => {
       if (user.profile?.full_name) setCustomerName(user.profile.full_name);
       if (user.phone) setCustomerPhone(user.phone);
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [user]);
 
   // Tính số ngày thuê
@@ -96,7 +98,7 @@ export default function RentalsStorefrontPage() {
 
     try {
       const res = await rentalService.checkAvailability({
-        product_id: selectedProduct.id,
+        product_id: Number(selectedProduct.id),
         start_date: startDate,
         end_date: endDate,
       });
@@ -129,7 +131,7 @@ export default function RentalsStorefrontPage() {
     setIsSubmitting(true);
     try {
       const res = await rentalService.createBooking({
-        product_id: selectedProduct.id,
+        product_id: Number(selectedProduct.id),
         customer_name: customerName.trim() || undefined,
         customer_phone: customerPhone.trim(),
         start_date: startDate,
@@ -166,10 +168,10 @@ export default function RentalsStorefrontPage() {
               👘 Thuê Trang Phục Bản Địa
             </span>
             <h1 className="text-2xl sm:text-4xl font-serif font-black tracking-tight leading-tight">
-              Cho Thuê Trang Phục H'Mông Truyền Thống & Cách Tân
+              Cho Thuê Trang Phục H&apos;Mông Truyền Thống & Cách Tân
             </h1>
             <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
-              Trải nghiệm mặc trang phục H'Mông nguyên bản để chụp ảnh kỷ yếu, du lịch Sa Pa, Bắc Hà, Y Tý.
+              Trải nghiệm mặc trang phục H&apos;Mông nguyên bản để chụp ảnh kỷ yếu, du lịch Sa Pa, Bắc Hà, Y Tý.
               Trọn bộ phụ kiện nón bạc, khuyên tai, xà tích và tạp dề thổ cẩm thêu tay.
             </p>
           </div>

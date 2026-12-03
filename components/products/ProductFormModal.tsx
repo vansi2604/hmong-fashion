@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Product,
   ProductCategory,
   ProductCreatePayload,
   ProductUpdatePayload,
 } from '@/types/product';
+import type { CategoryItem } from '@/types/category';
 import { MediaFile, MediaFolder } from '@/types/media';
+import { categoryService } from '@/services/category.service';
 import { productService } from '@/services/product.service';
 import { formatCurrency, generateProductSlug, getProductImageUrl } from '@/utils/product.utils';
 import { MediaPickerModal } from '@/components/media/MediaPickerModal';
@@ -17,6 +18,7 @@ interface ProductFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   productToEdit?: Product | null;
+  availableCategories?: CategoryItem[];
   onSuccess: (savedProduct: Product) => void;
 }
 
@@ -29,6 +31,7 @@ export function ProductFormModal({
   isOpen,
   onClose,
   productToEdit,
+  availableCategories,
   onSuccess,
 }: ProductFormModalProps) {
   // Form fields
@@ -36,6 +39,28 @@ export function ProductFormModal({
   const [slug, setSlug] = useState('');
   const [isSlugManual, setIsSlugManual] = useState(false);
   const [category, setCategory] = useState<ProductCategory | string>(ProductCategory.TRADITIONAL);
+  const [fetchedCategories, setFetchedCategories] = useState<CategoryItem[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+  const [primaryCategoryId, setPrimaryCategoryId] = useState<number | null>(null);
+
+  const categories = useMemo(
+    () => (availableCategories && availableCategories.length > 0 ? availableCategories : fetchedCategories),
+    [availableCategories, fetchedCategories]
+  );
+
+  const effectivePrimaryCategoryId = useMemo(() => {
+    if (primaryCategoryId !== null) return primaryCategoryId;
+    if (!productToEdit && categories.length > 0) return categories[0].id;
+    return null;
+  }, [primaryCategoryId, productToEdit, categories]);
+
+  const effectiveSelectedCategoryIds = useMemo(() => {
+    if (selectedCategoryIds.length > 0) return selectedCategoryIds;
+    if (!productToEdit && effectivePrimaryCategoryId !== null) {
+      return [effectivePrimaryCategoryId];
+    }
+    return [];
+  }, [selectedCategoryIds, productToEdit, effectivePrimaryCategoryId]);
   const [price, setPrice] = useState<number>(0);
   const [rentalPrice, setRentalPrice] = useState<number>(0);
   const [stock, setStock] = useState<number>(1);
@@ -55,52 +80,120 @@ export function ProductFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Fetch dynamic categories when modal opens
+  useEffect(() => {
+    if (!isOpen || (availableCategories && availableCategories.length > 0)) return;
+
+    let ignore = false;
+    categoryService
+      .getCategories({ is_active: true, limit: 200 })
+      .then((data) => {
+        if (!ignore) setFetchedCategories(data);
+      })
+      .catch(() => {
+        // Fallback to legacy enum select if API is unavailable
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, availableCategories]);
+
   // Sync form data when editing or opening
   useEffect(() => {
     if (!isOpen) return;
 
-    if (productToEdit) {
-      setName(productToEdit.name || '');
-      setSlug(productToEdit.slug || '');
-      setIsSlugManual(true);
-      setCategory(productToEdit.category || ProductCategory.TRADITIONAL);
-      setPrice(productToEdit.price ?? 0);
-      setRentalPrice(productToEdit.rental_price_per_day ?? 0);
-      setStock(productToEdit.stock ?? 0);
-      setDescription(productToEdit.description || '');
-      setIsActive(productToEdit.is_active ?? true);
-      setPrimaryMediaId(productToEdit.primary_media_id ?? null);
-      setPrimaryImageUrl(productToEdit.primary_image_url || productToEdit.imageUrl || null);
+    const timer = setTimeout(() => {
+      if (productToEdit) {
+        setName(productToEdit.name || '');
+        setSlug(productToEdit.slug || '');
+        setIsSlugManual(true);
+        setCategory(productToEdit.category || ProductCategory.TRADITIONAL);
 
-      if (productToEdit.images && productToEdit.images.length > 0) {
-        setGalleryImages(
-          productToEdit.images.map((img) => ({
-            mediaId: img.media_id,
-            imageUrl: img.image_url,
-          }))
-        );
+        const linkedIds = (productToEdit.categories || []).map((c) => c.id);
+        const primaryId =
+          productToEdit.primary_category?.id ?? linkedIds[0] ?? null;
+        setSelectedCategoryIds(linkedIds);
+        setPrimaryCategoryId(primaryId);
+
+        setPrice(productToEdit.price ?? 0);
+        setRentalPrice(productToEdit.rental_price_per_day ?? 0);
+        setStock(productToEdit.stock ?? 0);
+        setDescription(productToEdit.description || '');
+        setIsActive(productToEdit.is_active ?? true);
+        setPrimaryMediaId(productToEdit.primary_media_id ?? null);
+        setPrimaryImageUrl(productToEdit.primary_image_url || productToEdit.imageUrl || null);
+
+        if (productToEdit.images && productToEdit.images.length > 0) {
+          setGalleryImages(
+            productToEdit.images.map((img) => ({
+              mediaId: img.media_id,
+              imageUrl: img.image_url,
+            }))
+          );
+        } else {
+          setGalleryImages([]);
+        }
       } else {
+        // Reset form
+        setName('');
+        setSlug('');
+        setIsSlugManual(false);
+        setCategory(ProductCategory.TRADITIONAL);
+        const firstCatId = categories[0]?.id ?? null;
+        setSelectedCategoryIds(firstCatId ? [firstCatId] : []);
+        setPrimaryCategoryId(firstCatId);
+        setPrice(1500000);
+        setRentalPrice(150000);
+        setStock(5);
+        setDescription('');
+        setIsActive(true);
+        setPrimaryMediaId(null);
+        setPrimaryImageUrl(null);
         setGalleryImages([]);
       }
-    } else {
-      // Reset form
-      setName('');
-      setSlug('');
-      setIsSlugManual(false);
-      setCategory(ProductCategory.TRADITIONAL);
-      setPrice(1500000);
-      setRentalPrice(150000);
-      setStock(5);
-      setDescription('');
-      setIsActive(true);
-      setPrimaryMediaId(null);
-      setPrimaryImageUrl(null);
-      setGalleryImages([]);
-    }
 
-    setErrorMessage(null);
-    setIsSubmitting(false);
+      setErrorMessage(null);
+      setIsSubmitting(false);
+    }, 0);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, productToEdit]);
+
+  const handlePrimaryCategorySelect = (value: string) => {
+    if (!value) {
+      setPrimaryCategoryId(null);
+      setSelectedCategoryIds([]);
+      return;
+    }
+    const nextId = Number(value);
+    setPrimaryCategoryId(nextId);
+    setSelectedCategoryIds((prev) =>
+      prev.includes(nextId) ? prev : [nextId, ...prev]
+    );
+    const matched = categories.find((c) => c.id === nextId);
+    if (matched) {
+      setCategory(matched.code || matched.slug);
+    }
+  };
+
+  const handleToggleSecondaryCategory = (catId: number) => {
+    const baseSelected = effectiveSelectedCategoryIds;
+    if (baseSelected.includes(catId)) {
+      const remaining = baseSelected.filter((id) => id !== catId);
+      setSelectedCategoryIds(remaining);
+      if (effectivePrimaryCategoryId === catId) {
+        setPrimaryCategoryId(remaining[0] ?? null);
+      }
+      return;
+    }
+    const next = [...baseSelected, catId];
+    setSelectedCategoryIds(next);
+    if (effectivePrimaryCategoryId === null) {
+      setPrimaryCategoryId(catId);
+    }
+  };
 
   // Tự động sinh slug khi đổi tên sản phẩm (nếu chưa can thiệp thủ công)
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -156,12 +249,25 @@ export function ProductFormModal({
     setIsSubmitting(true);
 
     try {
+      const hasDynamicCategories = categories.length > 0;
+      const submitPrimaryId =
+        effectivePrimaryCategoryId ?? effectiveSelectedCategoryIds[0] ?? null;
+      const submitCategoryIds =
+        submitPrimaryId && !effectiveSelectedCategoryIds.includes(submitPrimaryId)
+          ? [submitPrimaryId, ...effectiveSelectedCategoryIds]
+          : effectiveSelectedCategoryIds;
+
       if (productToEdit) {
         // Cập nhật sản phẩm
         const updatePayload: ProductUpdatePayload = {
           name: name.trim(),
           slug: slug.trim() || undefined,
-          category,
+          ...(hasDynamicCategories
+            ? {
+                category_ids: submitCategoryIds,
+                primary_category_id: submitPrimaryId,
+              }
+            : { category }),
           price: Number(price),
           rental_price_per_day: Number(rentalPrice),
           stock: Number(stock),
@@ -182,7 +288,12 @@ export function ProductFormModal({
         const createPayload: ProductCreatePayload = {
           name: name.trim(),
           slug: slug.trim() || undefined,
-          category,
+          ...(hasDynamicCategories
+            ? {
+                category_ids: submitCategoryIds,
+                primary_category_id: submitPrimaryId,
+              }
+            : { category }),
           price: Number(price),
           rental_price_per_day: Number(rentalPrice),
           stock: Number(stock),
@@ -260,18 +371,76 @@ export function ProductFormModal({
 
               <div className="md:col-span-4 space-y-1">
                 <label className="block text-stone-700 font-bold">
-                  Danh mục chuẩn <span className="text-rose-600">*</span>
+                  Danh mục chính {categories.length === 0 && <span className="text-rose-600">*</span>}
                 </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 bg-stone-50 font-semibold text-stone-800"
-                >
-                  <option value={ProductCategory.TRADITIONAL}>👘 Truyền thống H'Mông (TRADITIONAL)</option>
-                  <option value={ProductCategory.MODERN}>✨ Cách tân hiện đại (MODERN)</option>
-                  <option value={ProductCategory.ACCESSORIES}>💍 Phụ kiện & Trang sức (ACCESSORIES)</option>
-                </select>
+                {categories.length > 0 ? (
+                  <select
+                    value={effectivePrimaryCategoryId ? String(effectivePrimaryCategoryId) : ''}
+                    onChange={(e) => handlePrimaryCategorySelect(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 bg-stone-50 font-semibold text-stone-800"
+                  >
+                    <option value="">-- Chưa phân loại --</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={String(cat.id)}>
+                        {cat.icon ? `${cat.icon} ` : ''}
+                        {cat.name}
+                        {cat.code ? ` (${cat.code})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 bg-stone-50 font-semibold text-stone-800"
+                  >
+                    <option value={ProductCategory.TRADITIONAL}>👘 Truyền thống H&apos;Mông (TRADITIONAL)</option>
+                    <option value={ProductCategory.MODERN}>✨ Cách tân hiện đại (MODERN)</option>
+                    <option value={ProductCategory.ACCESSORIES}>💍 Phụ kiện &amp; Trang sức (ACCESSORIES)</option>
+                  </select>
+                )}
               </div>
+
+              {categories.length > 0 && (
+                <div className="md:col-span-12 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-stone-700 font-bold">
+                      Gắn thêm danh mục phụ (Đa danh mục N-N)
+                    </label>
+                    <span className="text-[11px] text-stone-400">
+                      Đã chọn {effectiveSelectedCategoryIds.length} danh mục
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 p-3 rounded-2xl border border-stone-200 bg-stone-50/70">
+                    {categories.map((cat) => {
+                      const isSelected = effectiveSelectedCategoryIds.includes(cat.id);
+                      const isPrimary = effectivePrimaryCategoryId === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => handleToggleSecondaryCategory(cat.id)}
+                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                            isPrimary
+                              ? 'bg-amber-600 text-stone-950 border-amber-700 font-bold'
+                              : isSelected
+                                ? 'bg-stone-900 text-white border-stone-900'
+                                : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                          }`}
+                        >
+                          <span>{cat.icon || '🏷️'}</span>
+                          <span>{cat.name}</span>
+                          {isPrimary && (
+                            <span className="px-1 py-0.2 rounded bg-stone-950/15 text-[9px] font-extrabold uppercase">
+                              Chính
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="md:col-span-12 space-y-1">
                 <div className="flex items-center justify-between">
