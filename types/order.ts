@@ -21,6 +21,17 @@ export type PaymentStatus =
   | "FAILED"      // Thanh toán thất bại
   | "REFUNDED";   // Đã hoàn tiền
 
+export interface OrderItemResponse {
+  id: number;
+  product_id: number | null;
+  product_name: string;
+  product_slug: string | null;
+  size: string | null;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
+}
+
 export interface OrderResponse {
   id: number;
   user_id: number | null;
@@ -35,6 +46,7 @@ export interface OrderResponse {
   status: OrderStatus;
   notes: string | null;
   created_at: string;         // ISO 8601
+  items?: OrderItemResponse[];
 }
 
 export interface OrderCreatePayload {

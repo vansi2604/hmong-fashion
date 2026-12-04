@@ -23,6 +23,7 @@ export interface CategoryItem {
   parent_id?: number | null;
   display_order: number;
   is_active: boolean;
+  is_system?: boolean;
   product_count: number;
   total_product_count?: number;
   children_count?: number;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/contexts/auth-context";
+import { CartProvider } from "@/contexts/cart-context";
 import { SettingsProvider } from "@/contexts/settings-context";
 import { StorefrontLayout } from "@/components/common/StorefrontLayout";
 import "./globals.css";
@@ -40,7 +41,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900">
         <SettingsProvider>
           <AuthProvider>
-            <StorefrontLayout>{children}</StorefrontLayout>
+            <CartProvider>
+              <StorefrontLayout>{children}</StorefrontLayout>
+            </CartProvider>
           </AuthProvider>
         </SettingsProvider>
       </body>

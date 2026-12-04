@@ -679,9 +679,16 @@ export default function DashboardCategoriesPage() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-stone-900 text-xs block truncate max-w-xs">
-                              {cat.name}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-stone-900 text-xs block truncate max-w-xs">
+                                {cat.name}
+                              </span>
+                              {cat.is_system && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-extrabold uppercase flex-shrink-0">
+                                  🔒 Hệ thống
+                                </span>
+                              )}
+                            </div>
                             {cat.description && (
                               <span className="text-[11px] text-stone-500 block truncate max-w-xs">
                                 {cat.description}
@@ -737,16 +744,21 @@ export default function DashboardCategoriesPage() {
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <button
                           type="button"
+                          disabled={Boolean(cat.is_system)}
                           onClick={() => handleToggleQuickStatus(cat)}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer transition-colors ${
-                            cat.is_active
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-stone-200 text-stone-700 border-stone-300 hover:bg-stone-300'
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors ${
+                            cat.is_system
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 cursor-not-allowed opacity-80'
+                              : cat.is_active
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 cursor-pointer'
+                                : 'bg-stone-200 text-stone-700 border-stone-300 hover:bg-stone-300 cursor-pointer'
                           }`}
                           title={
-                            cat.is_active
-                              ? 'Bấm để xóa tạm thời (ẩn)'
-                              : 'Bấm để khôi phục hiển thị'
+                            cat.is_system
+                              ? 'Danh mục hệ thống được bảo vệ'
+                              : cat.is_active
+                                ? 'Bấm để xóa tạm thời (ẩn)'
+                                : 'Bấm để khôi phục hiển thị'
                           }
                         >
                           {cat.is_active ? '● Đang hiển thị' : '○ Đã tạm xóa'}
@@ -777,7 +789,7 @@ export default function DashboardCategoriesPage() {
                           Sửa
                         </button>
 
-                        {(!cat.is_active && !isAdmin) ? null : (
+                        {cat.is_system || (!cat.is_active && !isAdmin) ? null : (
                           <button
                             type="button"
                             onClick={() => {

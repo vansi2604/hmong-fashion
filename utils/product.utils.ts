@@ -91,9 +91,51 @@ export const getCategoryLabel = (category?: ProductCategory | string | null): st
       return "Áo sơ mi linen";
     case 'PHU-KIEN':
       return "Bạc & Khăn choàng";
+    case 'FOR_SALE':
+      return "Sản phẩm bán sẵn";
+    case 'FOR_RENT':
+      return "Trang phục cho thuê";
+    case 'CUSTOM_TAILOR':
+      return "May đo theo yêu cầu";
     default:
       return String(category);
   }
+};
+
+export const SERVICE_CATEGORY_CODES = ['FOR_SALE', 'FOR_RENT', 'CUSTOM_TAILOR'] as const;
+
+export const getProductServiceCodes = (product?: Partial<Product> | null): string[] => {
+  if (!product?.categories?.length) return [];
+  return product.categories
+    .map((c) => (c.code || '').toUpperCase())
+    .filter((code) => (SERVICE_CATEGORY_CODES as readonly string[]).includes(code));
+};
+
+export const canBuyProduct = (product?: Partial<Product> | null): boolean => {
+  if (!product) return false;
+  if (typeof product.is_for_sale === 'boolean') return product.is_for_sale;
+  const codes = getProductServiceCodes(product);
+  if (codes.length > 0) {
+    return (codes.includes('FOR_SALE') || codes.includes('FOR_RENT')) && (product.price ?? 0) > 0;
+  }
+  return (product.price ?? 0) > 0;
+};
+
+export const canRentProduct = (product?: Partial<Product> | null): boolean => {
+  if (!product) return false;
+  if (typeof product.is_for_rent === 'boolean') return product.is_for_rent;
+  const codes = getProductServiceCodes(product);
+  if (codes.length > 0) {
+    return codes.includes('FOR_RENT') && (product.rental_price_per_day ?? 0) > 0;
+  }
+  return (product.rental_price_per_day ?? 0) > 0;
+};
+
+export const canTailorProduct = (product?: Partial<Product> | null): boolean => {
+  if (!product) return false;
+  if (typeof product.is_for_tailor === 'boolean') return product.is_for_tailor;
+  const codes = getProductServiceCodes(product);
+  return codes.includes('CUSTOM_TAILOR') && (product.price ?? 0) > 0;
 };
 
 /**

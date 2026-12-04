@@ -1,49 +1,72 @@
 /**
  * Định nghĩa TypeScript cho Module May Đo Theo Yêu Cầu (Tailors Module)
- * Khớp chuẩn 100% với đặc tả Backend: docs-BE/tailors_api.md
+ * Luồng thanh toán trước -> may đo -> giao hàng
  */
 
 export type TailorOrderStatus =
-  | "PENDING_CONFIRMATION" // Chờ nhân viên xưởng gọi điện tư vấn & xác nhận
-  | "CONFIRMED"            // Đã xác nhận mẫu & thỏa thuận xong giá
-  | "MEASURING"            // Thợ may đang cắt rập theo thông số
+  | "PENDING_PAYMENT"      // Chờ khách thanh toán trước giá trang phục
+  | "PAID"                 // Đã thanh toán đủ, sẵn sàng chuyển xưởng may
+  | "PENDING_CONFIRMATION" // (Legacy) Chờ xác nhận
+  | "CONFIRMED"            // Đã xác nhận mẫu & giá
+  | "MEASURING"            // Thợ may đang kiểm tra & cắt rập theo số đo
   | "IN_PROGRESS"          // Đang tiến hành may, dệt thổ cẩm, thêu hoa văn
   | "READY"                // Trang phục đã may xong, sẵn sàng đóng gói
+  | "SHIPPING"             // Đang giao hàng đến khách hàng
   | "DELIVERED"            // Đã giao tận tay cho khách hàng
   | "CANCELLED";           // Đã hủy
 
+export type TailorPaymentMethod = "BANK_TRANSFER" | "VNPAY";
+
+export type TailorPaymentStatus =
+  | "UNPAID"               // Chưa thanh toán
+  | "PENDING_VERIFICATION" // Khách đã báo chuyển khoản, chờ nhân viên đối soát
+  | "PAID"                 // Đã thanh toán trước hoàn tất
+  | "REFUNDED";            // Đã hoàn tiền
+
 export type TailorDepositStatus =
-  | "PENDING_DEPOSIT"      // Chờ đặt cọc
-  | "DEPOSITED"            // Đã nộp/chuyển khoản cọc
-  | "REFUNDED";            // Đã hoàn cọc
+  | "PENDING_DEPOSIT"
+  | "DEPOSITED"
+  | "REFUNDED";
 
 export interface MeasurementDetail {
-  height?: number;         // Chiều cao (cm)
-  weight?: number;         // Cân nặng (kg)
-  bust?: number;           // Vòng 1 - ngực (cm)
-  waist?: number;          // Vòng 2 - eo (cm)
-  hips?: number;           // Vòng 3 - mông (cm)
-  shoulder_width?: number; // Rộng vai (cm)
-  arm_length?: number;     // Dài tay áo (cm)
-  dress_length?: number;   // Dài áo hoặc váy (cm)
-  extra_notes?: string;    // Dáng người hoặc ghi chú
+  height?: number;
+  weight?: number;
+  bust?: number;
+  waist?: number;
+  hips?: number;
+  shoulder_width?: number;
+  arm_length?: number;
+  dress_length?: number;
+  extra_notes?: string;
 }
 
 export interface TailorOrderResponse {
   id: number;
-  order_code: string;           // Định dạng TAILOR-YYYYMMDD-XXXX
+  order_code: string;
   user_id: number | null;
+  product_id: number | null;
+  product_name: string | null;
   customer_name: string;
   customer_phone: string;
   customer_address: string | null;
-  design_code: string;          // Tên mẫu hoặc mã mẫu (vd: "HMONG_HOA_BAC_HA_02")
+  design_code: string;
   design_image_url: string | null;
   measurements: MeasurementDetail & Record<string, string | number | undefined>;
   notes: string | null;
+  total_amount: number;
   estimated_price: number;
+  payment_method: TailorPaymentMethod | string;
+  payment_status: TailorPaymentStatus | string;
+  payment_proof_url: string | null;
+  payment_note: string | null;
+  paid_at: string | null;
   deposit_amount: number;
   deposit_status: TailorDepositStatus;
   status: TailorOrderStatus;
+  shipping_carrier: string | null;
+  tracking_code: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
   staff_notes: string | null;
   created_at: string;
   updated_at: string | null;
@@ -55,10 +78,22 @@ export interface TailorOrderCreatePayload {
   customer_address?: string;
   height?: number;
   weight?: number;
-  design_code: string;
+  product_id?: number;
+  design_code?: string;
   design_image_url?: string;
+  payment_method?: TailorPaymentMethod;
   measurements?: MeasurementDetail;
   notes?: string;
+}
+
+export interface TailorPaymentSubmitPayload {
+  payment_method?: TailorPaymentMethod;
+  payment_proof_url?: string;
+  payment_note?: string;
+}
+
+export interface TailorPaymentConfirmPayload {
+  staff_notes?: string;
 }
 
 export interface TailorOrderUpdateStatusPayload {
@@ -66,6 +101,8 @@ export interface TailorOrderUpdateStatusPayload {
   deposit_amount?: number;
   deposit_status?: TailorDepositStatus;
   estimated_price?: number;
+  shipping_carrier?: string;
+  tracking_code?: string;
   staff_notes?: string;
 }
 

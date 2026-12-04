@@ -2,9 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useCart } from "@/contexts/cart-context";
+import { getErrorMessage } from "@/lib/errors";
 import { formatVND } from "@/lib/utils";
 import type { Product } from "@/types/product";
-import { getProductImageUrl, getCategoryLabel } from "@/utils/product.utils";
+import {
+  canBuyProduct,
+  canRentProduct,
+  canTailorProduct,
+  getCategoryLabel,
+  getProductImageUrl,
+} from "@/utils/product.utils";
 
 export interface ProductCardProps {
   product: Product;
@@ -12,13 +20,33 @@ export interface ProductCardProps {
 }
 
 export function ProductCard({ product, className }: ProductCardProps) {
+  const { addItem } = useCart();
+  const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const allowBuy = canBuyProduct(product);
+  const allowRent = canRentProduct(product);
+  const allowTailor = canTailorProduct(product);
+  const isTailorOnly = allowTailor && !allowBuy;
+
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 2000);
+    if (!allowBuy || isAdding) return;
+
+    setIsAdding(true);
+    setAddError(null);
+    try {
+      await addItem({ product_id: Number(product.id), quantity: 1 });
+      setIsAdded(true);
+      setTimeout(() => setIsAdded(false), 2000);
+    } catch (err) {
+      setAddError(getErrorMessage(err, "Không thể thêm vào giỏ hàng."));
+      setTimeout(() => setAddError(null), 3500);
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   const discount =
@@ -67,12 +95,19 @@ export function ProductCard({ product, className }: ProductCardProps) {
           </div>
         )}
 
-        {/* Badge Cho thuê nếu có giá thuê */}
-        {(product.rental_price_per_day ?? 0) > 0 && (
-          <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1 bg-emerald-700/90 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-xs">
-            <span>👘</span> Thuê {formatVND(product.rental_price_per_day!)}/ng
-          </div>
-        )}
+        {/* Badge Cho thuê / May đo */}
+        <div className="absolute bottom-2 left-2 z-10 flex flex-wrap items-center gap-1">
+          {allowRent && (
+            <div className="flex items-center gap-1 bg-emerald-700/90 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-xs">
+              <span>👘</span> Thuê {formatVND(product.rental_price_per_day!)}/ng
+            </div>
+          )}
+          {allowTailor && (
+            <div className="flex items-center gap-1 bg-amber-800/90 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-xs">
+              <span>✂️</span> May theo yêu cầu
+            </div>
+          )}
+        </div>
       </Link>
 
       {/* Product Content Body */}
@@ -114,22 +149,64 @@ export function ProductCard({ product, className }: ProductCardProps) {
             </div>
 
             <span className="text-[10px] text-stone-400">
-              Kho: {product.stock ?? 0}
+              {isTailorOnly ? "May theo số đo" : `Kho: ${product.stock ?? 0}`}
             </span>
           </div>
 
-          {/* Quick Add To Cart Button */}
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            className={`w-full mt-2 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
-              isAdded
-                ? "bg-emerald-600 text-white"
-                : "bg-stone-100 text-stone-800 hover:bg-stone-900 hover:text-white"
-            }`}
-          >
-            <span>{isAdded ? "✓ Đã thêm" : "🛒 Thêm vào giỏ"}</span>
-          </button>
+          {addError && (
+            <p className="text-[10px] text-rose-600 font-medium leading-tight">
+              ⚠️ {addError}
+            </p>
+          )}
+
+          {/* Action CTA by Service Type */}
+          {isTailorOnly ? (
+            <Link
+              href={`/tailors?productId=${product.id}`}
+              className="w-full mt-2 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-1.5 bg-amber-700 text-white hover:bg-amber-800"
+            >
+              <span>✂️ Đặt may theo số đo</span>
+            </Link>
+          ) : allowBuy ? (
+            <div className="flex items-center gap-1.5 mt-2">
+              <button
+                type="button"
+                disabled={isAdding || (product.stock ?? 0) <= 0}
+                onClick={handleAddToCart}
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                  isAdded
+                    ? "bg-emerald-600 text-white"
+                    : "bg-stone-100 text-stone-800 hover:bg-stone-900 hover:text-white"
+                }`}
+              >
+                <span>
+                  {isAdding
+                    ? "Đang thêm..."
+                    : isAdded
+                      ? "✓ Đã thêm"
+                      : (product.stock ?? 0) <= 0
+                        ? "Hết hàng mua"
+                        : "🛒 Thêm vào giỏ"}
+                </span>
+              </button>
+              {allowRent && (
+                <Link
+                  href={`/rentals?productId=${product.id}`}
+                  title="Đặt lịch thuê trang phục này"
+                  className="py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-700 hover:text-white transition-colors"
+                >
+                  👘 Thuê
+                </Link>
+              )}
+            </div>
+          ) : allowRent ? (
+            <Link
+              href={`/rentals?productId=${product.id}`}
+              className="w-full mt-2 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
+            >
+              <span>👘 Đặt thuê ngay</span>
+            </Link>
+          ) : null}
         </div>
       </div>
     </div>

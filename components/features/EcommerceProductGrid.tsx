@@ -3,6 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ProductCard } from "./ProductCard";
+import {
+  canBuyProduct,
+  canRentProduct,
+  canTailorProduct,
+} from "@/utils/product.utils";
 import type { Product } from "@/types/product";
 
 export interface EcommerceProductGridProps {
@@ -12,7 +17,27 @@ export interface EcommerceProductGridProps {
   searchQuery?: string;
 }
 
-const VALID_TABS = ["all", "TRADITIONAL", "MODERN", "ACCESSORIES", "best-seller"];
+const VALID_TABS = [
+  "all",
+  "FOR_SALE",
+  "FOR_RENT",
+  "CUSTOM_TAILOR",
+  "TRADITIONAL",
+  "MODERN",
+  "ACCESSORIES",
+  "best-seller",
+];
+
+function matchesProductCategory(p: Product, targetUpper: string): boolean {
+  if (String(p.category || "").toUpperCase() === targetUpper) return true;
+  return Boolean(
+    p.categories?.some(
+      (c) =>
+        (c.code || "").toUpperCase() === targetUpper ||
+        (c.slug || "").toUpperCase() === targetUpper
+    )
+  );
+}
 
 export function EcommerceProductGrid({
   products,
@@ -20,29 +45,45 @@ export function EcommerceProductGrid({
   initialCategory,
   searchQuery,
 }: EcommerceProductGridProps) {
+  const normalizedInitial = initialCategory?.toUpperCase() === "ALL" ? "all" : initialCategory;
   const defaultTab =
-    initialCategory && VALID_TABS.includes(initialCategory) ? initialCategory : "all";
+    normalizedInitial && VALID_TABS.includes(normalizedInitial) ? normalizedInitial : "all";
   const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const [displayCount, setDisplayCount] = useState<number>(12);
 
   const tabs = [
     { id: "all", label: "Tất Cả" },
-    { id: "TRADITIONAL", label: "👘 Truyền Thống H'Mông" },
-    { id: "MODERN", label: "✨ Cách Tân Hiện Đại" },
-    { id: "ACCESSORIES", label: "💍 Bạc & Phụ Kiện" },
+    { id: "FOR_SALE", label: "🛍️ Bán Sẵn (Mua Đứt)" },
+    { id: "FOR_RENT", label: "👘 Cho Thuê & Mua Đứt" },
+    { id: "CUSTOM_TAILOR", label: "✂️ May Theo Yêu Cầu" },
+    { id: "TRADITIONAL", label: "Truyền Thống H'Mông" },
+    { id: "MODERN", label: "Cách Tân Hiện Đại" },
+    { id: "ACCESSORIES", label: "Bạc & Phụ Kiện" },
     { id: "best-seller", label: "🔥 Bán Chạy Nhất" },
   ];
 
   const filtered = products.filter((p) => {
     if (activeTab === "all") return true;
+    if (activeTab === "FOR_SALE") return canBuyProduct(p) && !canRentProduct(p);
+    if (activeTab === "FOR_RENT") return canRentProduct(p);
+    if (activeTab === "CUSTOM_TAILOR") return canTailorProduct(p);
     if (activeTab === "best-seller") return (p.soldCount ?? 0) > 100 || p.badge === "Bán chạy";
 
-    const cat = String(p.category || "").toUpperCase();
-    if (activeTab === "TRADITIONAL") return cat === "TRADITIONAL" || cat === "VAY-DAM";
-    if (activeTab === "MODERN") return cat === "MODERN" || cat === "AO-KHOAC" || cat === "AO-SO-MI";
-    if (activeTab === "ACCESSORIES") return cat === "ACCESSORIES" || cat === "PHU-KIEN";
+    if (activeTab === "TRADITIONAL") {
+      return matchesProductCategory(p, "TRADITIONAL") || matchesProductCategory(p, "VAY-DAM");
+    }
+    if (activeTab === "MODERN") {
+      return (
+        matchesProductCategory(p, "MODERN") ||
+        matchesProductCategory(p, "AO-KHOAC") ||
+        matchesProductCategory(p, "AO-SO-MI")
+      );
+    }
+    if (activeTab === "ACCESSORIES") {
+      return matchesProductCategory(p, "ACCESSORIES") || matchesProductCategory(p, "PHU-KIEN");
+    }
 
-    return p.category === activeTab;
+    return matchesProductCategory(p, activeTab.toUpperCase());
   });
 
   const visibleProducts = filtered.slice(0, displayCount);
@@ -88,7 +129,7 @@ export function EcommerceProductGrid({
                 type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
-                  setDisplayCount(8);
+                  setDisplayCount(12);
                 }}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                   isActive

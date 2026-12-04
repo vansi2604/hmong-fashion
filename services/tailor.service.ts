@@ -3,6 +3,8 @@ import type {
   TailorOrderCreatePayload,
   TailorOrderResponse,
   TailorOrderUpdateStatusPayload,
+  TailorPaymentConfirmPayload,
+  TailorPaymentSubmitPayload,
   TailorQueryParams,
 } from "@/types/tailor";
 
@@ -58,7 +60,37 @@ export const tailorService = {
   },
 
   /**
-   * Admin/Staff cập nhật tiến độ & chốt cọc
+   * Khách hàng xác nhận đã thanh toán trước giá trang phục
+   * POST /api/v1/tailors/{order_id}/submit-payment
+   */
+  async submitTailorPayment(
+    orderId: number,
+    payload: TailorPaymentSubmitPayload
+  ): Promise<TailorOrderResponse> {
+    const res = await apiClient.post<TailorOrderResponse>(
+      `/tailors/${orderId}/submit-payment`,
+      payload
+    );
+    return res.data;
+  },
+
+  /**
+   * Admin/Staff xác nhận đã nhận tiền thanh toán trước
+   * PATCH /api/v1/tailors/{order_id}/confirm-payment
+   */
+  async confirmTailorPayment(
+    orderId: number,
+    payload?: TailorPaymentConfirmPayload
+  ): Promise<TailorOrderResponse> {
+    const res = await apiClient.patch<TailorOrderResponse>(
+      `/tailors/${orderId}/confirm-payment`,
+      payload || {}
+    );
+    return res.data;
+  },
+
+  /**
+   * Admin/Staff cập nhật tiến độ & giao hàng
    * PATCH /api/v1/tailors/{order_id}/status
    */
   async updateTailorStatus(

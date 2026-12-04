@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { productService } from "@/services/product.service";
 import { rentalService } from "@/services/rental.service";
 import { formatVND } from "@/lib/utils";
-import { getProductImageUrl } from "@/utils/product.utils";
+import { canRentProduct, getProductImageUrl } from "@/utils/product.utils";
 import { getErrorMessage } from "@/lib/errors";
 import type { Product } from "@/types/product";
 import type { RentalBookingResponse } from "@/types/rental";
@@ -47,16 +47,30 @@ export default function RentalsStorefrontPage() {
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [createdBooking, setCreatedBooking] = useState<RentalBookingResponse | null>(null);
 
-  // Nạp danh sách sản phẩm có cho thuê (rental_price_per_day > 0)
+  // Nạp danh sách sản phẩm thuộc danh mục cho thuê (FOR_RENT)
   useEffect(() => {
     const fetchRentalProducts = async () => {
       setIsLoadingProducts(true);
       try {
-        const allProducts = await productService.getProducts({ limit: 50 });
-        const rentalList = (allProducts || []).filter(
-          (p) => (p.rental_price_per_day ?? 0) > 0
-        );
+        const rentalProducts = await productService.getProducts({
+          category: "FOR_RENT",
+          limit: 100,
+        });
+        let rentalList = (rentalProducts || []).filter((p) => canRentProduct(p));
+        if (rentalList.length === 0) {
+          // Fallback cho dữ liệu cũ chưa gán danh mục FOR_RENT
+          const allProducts = await productService.getProducts({ limit: 100 });
+          rentalList = (allProducts || []).filter((p) => canRentProduct(p));
+        }
         setProducts(rentalList);
+
+        if (typeof window !== "undefined") {
+          const targetId = new URLSearchParams(window.location.search).get("productId");
+          if (targetId) {
+            const matched = rentalList.find((p) => String(p.id) === targetId);
+            if (matched) setSelectedProduct(matched);
+          }
+        }
       } catch (err) {
         console.error("Lỗi nạp sản phẩm cho thuê:", err);
       } finally {

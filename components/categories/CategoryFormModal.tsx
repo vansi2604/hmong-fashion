@@ -95,6 +95,7 @@ function CategoryFormModalInner({
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isSystemCategory = Boolean(categoryToEdit?.is_system);
 
   const eligibleParentOptions = useMemo(() => {
     if (!categoryToEdit) return allCategories;
@@ -145,17 +146,26 @@ function CategoryFormModalInner({
       const cleanedImageUrl = imageUrl.trim() || null;
 
       if (categoryToEdit) {
-        const updatePayload: CategoryUpdatePayload = {
-          name: cleanedName,
-          slug: cleanedSlug,
-          code: cleanedCode,
-          description: cleanedDescription,
-          icon: cleanedIcon,
-          image_url: cleanedImageUrl,
-          parent_id: parsedParentId,
-          display_order: Number(displayOrder),
-          is_active: isActive,
-        };
+        const updatePayload: CategoryUpdatePayload = isSystemCategory
+          ? {
+              name: cleanedName,
+              description: cleanedDescription,
+              icon: cleanedIcon,
+              image_url: cleanedImageUrl,
+              parent_id: parsedParentId,
+              display_order: Number(displayOrder),
+            }
+          : {
+              name: cleanedName,
+              slug: cleanedSlug,
+              code: cleanedCode,
+              description: cleanedDescription,
+              icon: cleanedIcon,
+              image_url: cleanedImageUrl,
+              parent_id: parsedParentId,
+              display_order: Number(displayOrder),
+              is_active: isActive,
+            };
         const updated = await categoryService.updateCategory(
           categoryToEdit.id,
           updatePayload
@@ -215,6 +225,15 @@ function CategoryFormModalInner({
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+            {isSystemCategory && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-medium flex items-center gap-2">
+                <span>🔒</span>
+                <span>
+                  Đây là danh mục hệ thống dùng để phân tách Bán / Thuê / May đo. Bạn có thể sửa tên và mô tả, nhưng không thể đổi mã code, slug hoặc tắt hiển thị.
+                </span>
+              </div>
+            )}
+
             {errorMessage && (
               <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 font-medium flex items-center gap-2">
                 <span>⚠️</span>
@@ -246,9 +265,10 @@ function CategoryFormModalInner({
                 <input
                   type="text"
                   value={code}
+                  disabled={isSystemCategory}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   placeholder="VD: AO_KHOAC"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 font-mono uppercase text-stone-900 bg-stone-50"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 font-mono uppercase text-stone-900 bg-stone-50 disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -257,7 +277,7 @@ function CategoryFormModalInner({
                 <div className="flex items-center justify-between">
                   <label className="text-stone-700 font-bold">Slug URL</label>
                   <span className="text-[11px] text-stone-400">
-                    Tự sinh từ tên nếu bỏ trống
+                    {isSystemCategory ? 'Khóa bảo vệ' : 'Tự sinh từ tên nếu bỏ trống'}
                   </span>
                 </div>
                 <div className="flex items-center rounded-xl border border-stone-300 bg-stone-50 overflow-hidden focus-within:border-amber-700">
@@ -265,9 +285,10 @@ function CategoryFormModalInner({
                   <input
                     type="text"
                     value={slug}
+                    disabled={isSystemCategory}
                     onChange={handleSlugChange}
                     placeholder="ao-khoac-tho-cam"
-                    className="flex-1 py-2.5 pr-3 bg-transparent font-mono text-stone-800 focus:outline-none"
+                    className="flex-1 py-2.5 pr-3 bg-transparent font-mono text-stone-800 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -414,10 +435,11 @@ function CategoryFormModalInner({
                   Bật để hiển thị trên website bán hàng. Tắt để tạm ẩn danh mục.
                 </span>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+              <label className={`relative inline-flex items-center flex-shrink-0 ${isSystemCategory ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                 <input
                   type="checkbox"
                   checked={isActive}
+                  disabled={isSystemCategory}
                   onChange={(e) => setIsActive(e.target.checked)}
                   className="sr-only peer"
                 />

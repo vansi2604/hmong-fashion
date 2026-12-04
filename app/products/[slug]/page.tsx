@@ -1,8 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProductPurchasePanel } from "@/components/products/ProductPurchasePanel";
 import { formatVND } from "@/lib/utils";
 import { productService } from "@/services/product.service";
-import { getProductImageUrl, getCategoryLabel, formatCurrency, getStockBadge } from "@/utils/product.utils";
+import {
+  canBuyProduct,
+  canRentProduct,
+  canTailorProduct,
+  formatCurrency,
+  getCategoryLabel,
+  getProductImageUrl,
+  getStockBadge,
+} from "@/utils/product.utils";
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -33,6 +42,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   const mainImageUrl = getProductImageUrl(product);
   const categoryLabel = getCategoryLabel(product.category);
   const stockInfo = getStockBadge(product.stock ?? 0);
+  const allowBuy = canBuyProduct(product);
+  const allowRent = canRentProduct(product);
+  const allowTailor = canTailorProduct(product);
 
   return (
     <main className="min-h-screen py-4 sm:py-6 bg-stone-100/50 pb-20 md:pb-12">
@@ -65,8 +77,14 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   <span className="bg-rose-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider shadow-xs">
                     HMONG.MALL
                   </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-2xs ${stockInfo.badgeClass}`}>
-                    {stockInfo.label}
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-2xs ${
+                      allowTailor && !allowBuy
+                        ? "bg-amber-100 text-amber-900 border-amber-300"
+                        : stockInfo.badgeClass
+                    }`}
+                  >
+                    {allowTailor && !allowBuy ? "✂️ May theo yêu cầu" : stockInfo.label}
                   </span>
                 </div>
               </div>
@@ -138,12 +156,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 </div>
               </div>
 
-              {/* 2 Mức Giá: Giá Mua Đứt & Giá Cho Thuê (Hybrid Retail & Rental) */}
+              {/* Mức Giá Theo Hình Thức Kinh Doanh (Bán / Thuê / May đo) */}
               <div className="bg-stone-50 rounded-2xl p-4 sm:p-5 border border-stone-200/90 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Giá Mua */}
+                {/* Giá Bán / Giá May Đo */}
                 <div className="space-y-1">
                   <span className="text-xs text-stone-500 uppercase tracking-wider font-bold block">
-                    Giá mua đứt sản phẩm
+                    {allowTailor && !allowBuy ? 'Giá may đo theo yêu cầu' : 'Giá mua đứt sản phẩm'}
                   </span>
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-2xl sm:text-3xl font-black text-rose-600">
@@ -160,23 +178,41 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                       </span>
                     )}
                   </div>
+                  {allowTailor && !allowBuy && (
+                    <span className="text-[11px] text-amber-800 font-medium block">
+                      ✂️ Thanh toán trước 100%, xưởng tiến hành may theo số đo &amp; giao tận nơi
+                    </span>
+                  )}
                 </div>
 
-                {/* Giá Thuê Theo Ngày */}
-                <div className="sm:border-l sm:border-stone-200 sm:pl-4 space-y-1">
-                  <span className="text-xs text-stone-500 uppercase tracking-wider font-bold block">
-                    Giá thuê trang phục
-                  </span>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-black text-emerald-700">
-                      {formatCurrency(product.rental_price_per_day)}
+                {/* Giá Thuê Theo Ngày (chỉ hiện nếu sản phẩm cho thuê) */}
+                {allowRent ? (
+                  <div className="sm:border-l sm:border-stone-200 sm:pl-4 space-y-1">
+                    <span className="text-xs text-stone-500 uppercase tracking-wider font-bold block">
+                      Giá thuê trang phục
                     </span>
-                    <span className="text-xs font-normal text-stone-500">/ngày</span>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-700">
+                        {formatCurrency(product.rental_price_per_day)}
+                      </span>
+                      <span className="text-xs font-normal text-stone-500">/ngày</span>
+                    </div>
+                    <span className="text-[11px] text-emerald-800 font-medium block">
+                      ⚡ Vẫn hỗ trợ mua đứt bình thường khi còn hàng
+                    </span>
                   </div>
-                  <span className="text-[11px] text-emerald-800 font-medium block">
-                    ⚡ Phù hợp chụp ảnh kỷ yếu, lễ hội du lịch
-                  </span>
-                </div>
+                ) : (
+                  <div className="sm:border-l sm:border-stone-200 sm:pl-4 space-y-1 flex flex-col justify-center">
+                    <span className="text-xs text-stone-500 uppercase tracking-wider font-bold block">
+                      Hình thức cung cấp
+                    </span>
+                    <span className="text-xs font-semibold text-stone-700">
+                      {allowTailor
+                        ? '✂️ Nhận may đo theo số đo riêng'
+                        : '🛍️ Sản phẩm chỉ bán (không cho thuê)'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Vouchers Section */}
@@ -219,47 +255,14 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 </div>
               )}
 
-              {/* Quantity */}
-              <div className="flex items-center gap-4 text-xs py-2 border-t border-stone-100">
-                <span className="text-stone-500 font-medium w-24 flex-shrink-0">Số Lượng:</span>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center border border-stone-300 rounded-lg overflow-hidden">
-                    <button type="button" className="px-3 py-1.5 text-stone-600 hover:bg-stone-100 cursor-pointer">
-                      -
-                    </button>
-                    <span className="px-4 py-1.5 font-bold text-stone-900 bg-white">1</span>
-                    <button type="button" className="px-3 py-1.5 text-stone-600 hover:bg-stone-100 cursor-pointer">
-                      +
-                    </button>
-                  </div>
-                  <span className="text-stone-500 text-[11px]">
-                    {product.stock && product.stock > 0
-                      ? `${product.stock} sản phẩm có sẵn trong kho`
-                      : 'Tạm hết hàng mua đứt'}
-                  </span>
-                </div>
-              </div>
-
-              {/* CTA Buttons: Mua Đứt & Thuê Trang Phục */}
-              <div className="flex flex-col sm:flex-row items-center gap-3 pt-4 border-t border-stone-100">
-                {/* Nút Mua Hàng */}
-                <Link
-                  href="/cart"
-                  className="w-full sm:flex-1 py-3 px-4 rounded-xl border-2 border-rose-600 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer text-center"
-                >
-                  <span>🛒</span>
-                  <span>{product.stock && product.stock > 0 ? 'Thêm Vào Giỏ Hàng' : 'Xem Giỏ Hàng'}</span>
-                </Link>
-
-                {/* Nút Thuê Trang Phục */}
-                <Link
-                  href="/rentals"
-                  className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-md transition-colors cursor-pointer flex items-center justify-center gap-2 text-center"
-                >
-                  <span>👘</span>
-                  <span>Thuê Trang Phục</span>
-                </Link>
-              </div>
+              {/* Size, Quantity & CTA Buttons theo nhóm dịch vụ */}
+              <ProductPurchasePanel
+                productId={Number(product.id)}
+                stock={product.stock ?? 0}
+                allowBuy={allowBuy}
+                allowRent={allowRent}
+                allowTailor={allowTailor}
+              />
 
               {/* Guarantees */}
               <div className="grid grid-cols-3 gap-2 pt-3 text-[11px] text-stone-600 text-center bg-stone-50 p-2.5 rounded-xl">

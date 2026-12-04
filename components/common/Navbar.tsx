@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/contexts/auth-context";
+import { useCart } from "@/contexts/cart-context";
 import { useSettings } from "@/contexts/settings-context";
 import { getImageUrl } from "@/lib/api-client";
 import { BrandLogo } from "@/components/common/BrandLogo";
@@ -14,6 +15,7 @@ export function Navbar() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const { user, isAuthenticated, logout, isStaffOrAdmin } = useAuth();
+  const { totalItems } = useCart();
   const { settings } = useSettings();
 
   const trendingTags = [
@@ -198,9 +200,16 @@ export function Navbar() {
                     d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
                   />
                 </svg>
+                {totalItems > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                    {totalItems > 99 ? "99+" : totalItems}
+                  </span>
+                )}
               </div>
               <div className="hidden xl:flex flex-col text-left">
-                <span className="text-[10px] text-amber-800 font-semibold leading-none">Giỏ hàng</span>
+                <span className="text-[10px] text-amber-800 font-semibold leading-none">
+                  Giỏ hàng ({totalItems})
+                </span>
                 <span className="text-xs font-bold text-stone-900 leading-tight">Mua sắm</span>
               </div>
             </Link>
@@ -352,7 +361,7 @@ export function Navbar() {
             onClick={() => setIsMobileMenuOpen(false)}
             className="block py-2 text-sm font-medium text-stone-900"
           >
-            🛒 Giỏ Hàng Mua Sắm
+            🛒 Giỏ Hàng Mua Sắm {totalItems > 0 ? `(${totalItems})` : ""}
           </Link>
         </div>
       )}

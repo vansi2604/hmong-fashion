@@ -48,19 +48,48 @@ export function ProductFormModal({
     [availableCategories, fetchedCategories]
   );
 
+  const serviceCategories = useMemo(
+    () =>
+      categories.filter((c) =>
+        ['FOR_SALE', 'FOR_RENT', 'CUSTOM_TAILOR'].includes((c.code || '').toUpperCase())
+      ),
+    [categories]
+  );
+
+  const apparelCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          !c.is_system &&
+          (c.code || '').toUpperCase() !== 'SERVICE_TYPE' &&
+          !['FOR_SALE', 'FOR_RENT', 'CUSTOM_TAILOR'].includes((c.code || '').toUpperCase())
+      ),
+    [categories]
+  );
+
   const effectivePrimaryCategoryId = useMemo(() => {
     if (primaryCategoryId !== null) return primaryCategoryId;
-    if (!productToEdit && categories.length > 0) return categories[0].id;
+    if (!productToEdit) {
+      return apparelCategories[0]?.id ?? categories[0]?.id ?? null;
+    }
     return null;
-  }, [primaryCategoryId, productToEdit, categories]);
+  }, [primaryCategoryId, productToEdit, apparelCategories, categories]);
 
   const effectiveSelectedCategoryIds = useMemo(() => {
     if (selectedCategoryIds.length > 0) return selectedCategoryIds;
-    if (!productToEdit && effectivePrimaryCategoryId !== null) {
-      return [effectivePrimaryCategoryId];
+    if (!productToEdit) {
+      const defaults: number[] = [];
+      if (effectivePrimaryCategoryId !== null) defaults.push(effectivePrimaryCategoryId);
+      const defaultSaleCat = serviceCategories.find(
+        (c) => (c.code || '').toUpperCase() === 'FOR_SALE'
+      );
+      if (defaultSaleCat && !defaults.includes(defaultSaleCat.id)) {
+        defaults.push(defaultSaleCat.id);
+      }
+      return defaults;
     }
     return [];
-  }, [selectedCategoryIds, productToEdit, effectivePrimaryCategoryId]);
+  }, [selectedCategoryIds, productToEdit, effectivePrimaryCategoryId, serviceCategories]);
   const [price, setPrice] = useState<number>(0);
   const [rentalPrice, setRentalPrice] = useState<number>(0);
   const [stock, setStock] = useState<number>(1);
@@ -140,11 +169,17 @@ export function ProductFormModal({
         setSlug('');
         setIsSlugManual(false);
         setCategory(ProductCategory.TRADITIONAL);
-        const firstCatId = categories[0]?.id ?? null;
-        setSelectedCategoryIds(firstCatId ? [firstCatId] : []);
+        const firstCatId = apparelCategories[0]?.id ?? categories[0]?.id ?? null;
+        const defaultSaleId = serviceCategories.find(
+          (c) => (c.code || '').toUpperCase() === 'FOR_SALE'
+        )?.id;
+        const initialIds = [firstCatId, defaultSaleId].filter(
+          (id): id is number => typeof id === 'number'
+        );
+        setSelectedCategoryIds(initialIds);
         setPrimaryCategoryId(firstCatId);
         setPrice(1500000);
-        setRentalPrice(150000);
+        setRentalPrice(0);
         setStock(5);
         setDescription('');
         setIsActive(true);
@@ -188,12 +223,36 @@ export function ProductFormModal({
       }
       return;
     }
-    const next = [...baseSelected, catId];
+
+    const toggledCat = serviceCategories.find((c) => c.id === catId);
+    const toggledCode = (toggledCat?.code || '').toUpperCase();
+    let filteredBase = baseSelected;
+    // FOR_SALE và FOR_RENT loại trừ lẫn nhau (FOR_RENT mặc định đã mua đứt được)
+    if (toggledCode === 'FOR_RENT') {
+      const forSaleId = serviceCategories.find(
+        (c) => (c.code || '').toUpperCase() === 'FOR_SALE'
+      )?.id;
+      if (forSaleId) filteredBase = filteredBase.filter((id) => id !== forSaleId);
+    } else if (toggledCode === 'FOR_SALE') {
+      const forRentId = serviceCategories.find(
+        (c) => (c.code || '').toUpperCase() === 'FOR_RENT'
+      )?.id;
+      if (forRentId) filteredBase = filteredBase.filter((id) => id !== forRentId);
+    }
+
+    const next = [...filteredBase, catId];
     setSelectedCategoryIds(next);
     if (effectivePrimaryCategoryId === null) {
       setPrimaryCategoryId(catId);
     }
   };
+
+  const selectedServiceCodes = useMemo(() => {
+    const selectedSet = new Set(effectiveSelectedCategoryIds);
+    return serviceCategories
+      .filter((c) => selectedSet.has(c.id))
+      .map((c) => (c.code || '').toUpperCase());
+  }, [effectiveSelectedCategoryIds, serviceCategories]);
 
   // Tự động sinh slug khi đổi tên sản phẩm (nếu chưa can thiệp thủ công)
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -243,6 +302,22 @@ export function ProductFormModal({
     }
     if (price < 0 || rentalPrice < 0 || stock < 0) {
       setErrorMessage('Giá bán, giá thuê và số lượng tồn kho không được là số âm.');
+      return;
+    }
+    if (selectedServiceCodes.includes('FOR_SALE') && selectedServiceCodes.includes('FOR_RENT')) {
+      setErrorMessage('Không thể chọn đồng thời Bán sẵn (FOR_SALE) và Cho thuê (FOR_RENT). Sản phẩm cho thuê mặc định đã hỗ trợ mua đứt.');
+      return;
+    }
+    if (selectedServiceCodes.includes('FOR_RENT') && rentalPrice <= 0) {
+      setErrorMessage('Sản phẩm cho thuê (FOR_RENT) phải có Giá thuê theo ngày lớn hơn 0.');
+      return;
+    }
+    if (
+      (selectedServiceCodes.includes('FOR_SALE') ||
+        selectedServiceCodes.includes('CUSTOM_TAILOR')) &&
+      price <= 0
+    ) {
+      setErrorMessage('Sản phẩm bán sẵn hoặc may đo theo yêu cầu phải có Giá trang phục lớn hơn 0.');
       return;
     }
 
@@ -371,16 +446,16 @@ export function ProductFormModal({
 
               <div className="md:col-span-4 space-y-1">
                 <label className="block text-stone-700 font-bold">
-                  Danh mục chính {categories.length === 0 && <span className="text-rose-600">*</span>}
+                  Danh mục trang phục chính {categories.length === 0 && <span className="text-rose-600">*</span>}
                 </label>
-                {categories.length > 0 ? (
+                {apparelCategories.length > 0 ? (
                   <select
                     value={effectivePrimaryCategoryId ? String(effectivePrimaryCategoryId) : ''}
                     onChange={(e) => handlePrimaryCategorySelect(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 bg-stone-50 font-semibold text-stone-800"
                   >
                     <option value="">-- Chưa phân loại --</option>
-                    {categories.map((cat) => (
+                    {apparelCategories.map((cat) => (
                       <option key={cat.id} value={String(cat.id)}>
                         {cat.icon ? `${cat.icon} ` : ''}
                         {cat.name}
@@ -401,18 +476,72 @@ export function ProductFormModal({
                 )}
               </div>
 
-              {categories.length > 0 && (
+              {serviceCategories.length > 0 && (
+                <div className="md:col-span-12 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-stone-700 font-bold">
+                      Hình thức kinh doanh (Phân tách Bán / Thuê / May đo)
+                    </label>
+                    <span className="text-[11px] text-stone-500">
+                      Đồ cho thuê vẫn mua đứt được; đồ chỉ bán không thể thuê
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {serviceCategories.map((cat) => {
+                      const isSelected = effectiveSelectedCategoryIds.includes(cat.id);
+                      const codeUpper = (cat.code || '').toUpperCase();
+                      const hint =
+                        codeUpper === 'FOR_SALE'
+                          ? 'Chỉ bán đứt (không cho thuê)'
+                          : codeUpper === 'FOR_RENT'
+                            ? 'Cho thuê theo ngày + mua đứt'
+                            : 'Đặt may số đo & thanh toán trước';
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => handleToggleSecondaryCategory(cat.id)}
+                          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                            isSelected
+                              ? 'bg-amber-50 border-amber-700 ring-1 ring-amber-600/30 text-stone-900'
+                              : 'bg-white border-stone-200 hover:border-stone-300 text-stone-600'
+                          }`}
+                        >
+                          <span className="text-lg leading-none mt-0.5">{cat.icon || '🏷️'}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-xs">{cat.name}</span>
+                              <span
+                                className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold ${
+                                  isSelected
+                                    ? 'bg-amber-700 text-white'
+                                    : 'border border-stone-300 bg-stone-50'
+                                }`}
+                              >
+                                {isSelected ? '✓' : ''}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-stone-500 block mt-0.5">{hint}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {apparelCategories.length > 0 && (
                 <div className="md:col-span-12 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-stone-700 font-bold">
-                      Gắn thêm danh mục phụ (Đa danh mục N-N)
+                      Gắn thêm danh mục trang phục phụ (Đa danh mục N-N)
                     </label>
                     <span className="text-[11px] text-stone-400">
                       Đã chọn {effectiveSelectedCategoryIds.length} danh mục
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2 p-3 rounded-2xl border border-stone-200 bg-stone-50/70">
-                    {categories.map((cat) => {
+                    {apparelCategories.map((cat) => {
                       const isSelected = effectiveSelectedCategoryIds.includes(cat.id);
                       const isPrimary = effectivePrimaryCategoryId === cat.id;
                       return (

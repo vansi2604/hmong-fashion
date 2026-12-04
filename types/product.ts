@@ -37,6 +37,9 @@ export interface Product {
   primary_media_id?: number | null;
   primary_image_url?: string | null;
   is_active: boolean;
+  is_for_sale?: boolean;
+  is_for_rent?: boolean;
+  is_for_tailor?: boolean;
   created_at?: string;
   images?: ProductImage[];
 

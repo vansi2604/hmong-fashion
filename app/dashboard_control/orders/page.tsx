@@ -1,169 +1,56 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useAuth } from "@/contexts/auth-context";
+import { orderService } from "@/services/order.service";
+import { getErrorMessage } from "@/lib/errors";
 import { formatVND } from "@/lib/utils";
-import { apiClient } from "@/lib/api-client";
-import type { Order } from "@/types/api";
-
-interface OrderItem {
-  name: string;
-  size: string;
-  qty: number;
-  price: number;
-}
-
-interface DashboardOrder extends Order {
-  deposit_amount?: number;
-  deposit_status?: string;
-  items?: OrderItem[];
-}
+import type { OrderResponse, OrderStatus, PaymentStatus } from "@/types/order";
 
 export default function DashboardOrdersPage() {
+  const { isAuthenticated, isLoading: isAuthLoading, isStaffOrAdmin } = useAuth();
   const [selectedStatusTab, setSelectedStatusTab] = useState<string>("ALL");
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [selectedOrder, setSelectedOrder] = useState<DashboardOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
 
-  // Dữ liệu mẫu phong phú tương thích cấu trúc Order từ API
-  const [orders, setOrders] = useState<DashboardOrder[]>([
-    {
-      id: 101,
-      order_code: "HMOOB-20261113-88A1",
-      customer_name: "Sùng A Dũng",
-      customer_phone: "0988 123 456",
-      shipping_address: "Bản Cát Cát, Xã San Sả Hồ, Sa Pa, Lào Cai",
-      order_type: "BUY",
-      total_amount: 1850000,
-      payment_method: "COD",
-      payment_status: "PENDING",
-      status: "PENDING",
-      notes: "Giao giờ hành chính, bọc chống sốc cẩn thận giúp tôi.",
-      created_at: "2026-11-13T09:15:00Z",
-      items: [
-        { name: "Áo Khoác Bomber Chàm Sáp Ong", size: "L", qty: 1, price: 1850000 },
-      ],
-    },
-    {
-      id: 102,
-      order_code: "TAILOR-20261113-91C4",
-      customer_name: "Hoàng Thị Mỷ",
-      customer_phone: "0912 345 678",
-      shipping_address: "Số 45 Đường Fansipan, Sa Pa, Lào Cai",
-      order_type: "TAILOR",
-      total_amount: 2800000,
-      deposit_amount: 1000000,
-      deposit_status: "DEPOSITED",
-      payment_method: "BANK_TRANSFER",
-      payment_status: "PAID",
-      status: "PROCESSING",
-      notes: "Mẫu váy đầm cổ yếm chàm thêu hoa văn ngũ sắc. Đã nhận cọc 1 triệu.",
-      created_at: "2026-11-13T08:45:00Z",
-      items: [
-        { name: "Váy Đầm Cách Tân May Đo Theo Số Đo", size: "Bespoke", qty: 1, price: 2800000 },
-      ],
-    },
-    {
-      id: 103,
-      order_code: "RENT-20261113-44E2",
-      customer_name: "Trần Mai Anh",
-      customer_phone: "0904 789 012",
-      shipping_address: "Khách sạn De la Coupole, Sa Pa, Lào Cai",
-      order_type: "RENT",
-      total_amount: 650000,
-      deposit_amount: 300000,
-      deposit_status: "DEPOSITED",
-      payment_method: "VNPAY",
-      payment_status: "PAID",
-      status: "SHIPPED",
-      notes: "Thuê chụp ảnh ngoại cảnh bản Tả Van trong 3 ngày.",
-      created_at: "2026-11-13T07:20:00Z",
-      items: [
-        { name: "Set Trang Phục Hmong Đen Truyền Thống Đầy Đủ Nón Bạc", size: "M", qty: 1, price: 650000 },
-      ],
-    },
-    {
-      id: 104,
-      order_code: "HMOOB-20261113-72F8",
-      customer_name: "Vàng Thị Chơ",
-      customer_phone: "0977 662 331",
-      shipping_address: "Xã Tả Phìn, Sa Pa, Lào Cai",
-      order_type: "BUY",
-      total_amount: 3200000,
-      payment_method: "VNPAY",
-      payment_status: "PAID",
-      status: "CONFIRMED",
-      notes: "Đơn mua 2 khăn choàng và 1 áo sơ mi linen thêu tay.",
-      created_at: "2026-11-13T06:10:00Z",
-      items: [
-        { name: "Khăn Choàng Batik Chàm Tự Nhiên", size: "Freesize", qty: 2, price: 1240000 },
-        { name: "Áo Sơ Mi Linen Thêu Tay Hmong", size: "M", qty: 1, price: 1960000 },
-      ],
-    },
-    {
-      id: 105,
-      order_code: "HMOOB-20261112-19B3",
-      customer_name: "Nguyễn Tuấn Kiệt",
-      customer_phone: "0933 555 777",
-      shipping_address: "Quận 1, TP. Hồ Chí Minh",
-      order_type: "BUY",
-      total_amount: 1450000,
-      payment_method: "COD",
-      payment_status: "PAID",
-      status: "COMPLETED",
-      notes: "Khách đã nhận hàng và thanh toán đủ cho shipper Viettel Post.",
-      created_at: "2026-11-12T14:30:00Z",
-      items: [
-        { name: "Túi Tote Thổ Cẩm Ghép Mảnh Batik", size: "One size", qty: 2, price: 1450000 },
-      ],
-    },
-    {
-      id: 106,
-      order_code: "HMOOB-20261111-05A9",
-      customer_name: "Lê Thu Trang",
-      customer_phone: "0966 888 999",
-      shipping_address: "Quận Cầu Giấy, Hà Nội",
-      order_type: "BUY",
-      total_amount: 980000,
-      payment_method: "COD",
-      payment_status: "FAILED",
-      status: "CANCELLED",
-      notes: "Khách bận đi công tác đột xuất nên xin phép hủy đơn.",
-      created_at: "2026-11-11T11:00:00Z",
-      items: [
-        { name: "Vòng Cổ Bạc Hmong Thủ Công Chạm Khắc", size: "Tiêu chuẩn", qty: 1, price: 980000 },
-      ],
-    },
-  ]);
+  const [orders, setOrders] = useState<OrderResponse[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Cố gắng gọi API backend nếu server đang hoạt động
-  useEffect(() => {
-    async function loadApiOrders() {
-      try {
-        const res = await apiClient.get<Order[]>("/orders/");
-        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-          setOrders(res.data);
-        }
-      } catch {
-        // Fallback sang dữ liệu mẫu chất lượng cao ở trên
-      }
+  const loadApiOrders = useCallback(async () => {
+    if (isAuthLoading || !isAuthenticated || !isStaffOrAdmin) return;
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const data = await orderService.getMyOrders({ limit: 100 });
+      setOrders(data);
+    } catch (err) {
+      setErrorMessage(getErrorMessage(err, "Không thể tải danh sách đơn hàng."));
+    } finally {
+      setIsLoading(false);
     }
-    loadApiOrders();
-  }, []);
+  }, [isAuthLoading, isAuthenticated, isStaffOrAdmin]);
 
-  // Bộ lọc dữ liệu theo trạng thái, loại đơn và từ khóa tìm kiếm
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadApiOrders();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadApiOrders]);
+
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
-      // 1. Lọc theo trạng thái tab
       if (selectedStatusTab !== "ALL" && o.status !== selectedStatusTab) {
         return false;
       }
-      // 2. Lọc theo loại đơn hàng
       if (selectedTypeFilter !== "ALL" && o.order_type !== selectedTypeFilter) {
         return false;
       }
-      // 3. Tìm kiếm theo mã đơn, họ tên hoặc số điện thoại
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const matchCode = o.order_code?.toLowerCase().includes(query);
@@ -175,7 +62,6 @@ export default function DashboardOrdersPage() {
     });
   }, [orders, selectedStatusTab, selectedTypeFilter, searchQuery]);
 
-  // Đếm số lượng đơn theo từng trạng thái
   const counts = useMemo(() => {
     return {
       all: orders.length,
@@ -188,14 +74,23 @@ export default function DashboardOrdersPage() {
     };
   }, [orders]);
 
-  const handleUpdateStatus = (newStatus: Order["status"]) => {
-    if (!selectedOrder) return;
-    setOrders((prev) =>
-      prev.map((ord) =>
-        ord.id === selectedOrder.id ? { ...ord, status: newStatus } : ord
-      )
-    );
-    setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+  const handleUpdateOrder = async (
+    payload: { status?: OrderStatus; payment_status?: PaymentStatus }
+  ) => {
+    if (!selectedOrder || isSaving) return;
+    setIsSaving(true);
+    setErrorMessage(null);
+    setFeedback(null);
+    try {
+      const updated = await orderService.updateOrderStatus(selectedOrder.id, payload);
+      setOrders((prev) => prev.map((ord) => (ord.id === updated.id ? updated : ord)));
+      setSelectedOrder(updated);
+      setFeedback(`Đã cập nhật đơn ${updated.order_code} thành công.`);
+    } catch (err) {
+      setErrorMessage(getErrorMessage(err, "Không thể cập nhật đơn hàng."));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -205,7 +100,7 @@ export default function DashboardOrdersPage() {
       case "CONFIRMED":
         return { label: "Đã xác nhận", style: "bg-blue-100 text-blue-900 border-blue-300" };
       case "PROCESSING":
-        return { label: "Đang xử lý / may", style: "bg-purple-100 text-purple-900 border-purple-300" };
+        return { label: "Đang xử lý / đóng gói", style: "bg-purple-100 text-purple-900 border-purple-300" };
       case "SHIPPED":
         return { label: "Đang giao hàng", style: "bg-indigo-100 text-indigo-900 border-indigo-300" };
       case "COMPLETED":
@@ -217,9 +112,32 @@ export default function DashboardOrdersPage() {
     }
   };
 
+  if (isAuthLoading) {
+    return (
+      <main className="container mx-auto px-4 py-16 text-center text-sm text-stone-500">
+        Đang kiểm tra quyền truy cập...
+      </main>
+    );
+  }
+
+  if (!isAuthenticated || !isStaffOrAdmin) {
+    return (
+      <main className="container mx-auto px-4 py-16 max-w-lg text-center">
+        <div className="bg-white rounded-3xl p-8 border border-stone-200 space-y-3">
+          <h1 className="text-lg font-serif font-black text-stone-900">
+            Yêu cầu quyền Staff / Admin
+          </h1>
+          <Link href="/" className="text-xs text-amber-800 underline">
+            Về trang chủ
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* 1. Breadcrumbs & Page Header */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <nav className="flex items-center gap-2 text-xs text-stone-500 mb-1.5 font-medium">
@@ -236,42 +154,52 @@ export default function DashboardOrdersPage() {
 
           <div className="flex items-center gap-3">
             <h1 className="text-2xl sm:text-3xl font-serif font-black text-stone-900 tracking-tight">
-              Quản Lý Đơn Hàng & Vận Chuyển
+              Quản Lý Đơn Hàng &amp; Vận Chuyển
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">
               {orders.length} đơn
             </span>
           </div>
           <p className="text-xs text-stone-500 mt-0.5">
-            Xử lý quy trình đơn bán lẻ, đơn may đo riêng thổ cẩm và hợp đồng thuê trang phục lễ hội.
+            Xử lý đơn mua đứt từ giỏ hàng, cập nhật thanh toán và hoàn kho tự động khi hủy đơn.
           </p>
         </div>
 
-        {/* Nút hành động bổ sung */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={loadApiOrders}
+            className="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold shadow-xs cursor-pointer"
+          >
+            🔄 Làm mới
+          </button>
           <Link
             href="/dashboard_control"
             className="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold shadow-xs transition-colors"
           >
             ← Bảng Điều Khiển
           </Link>
-          <button
-            type="button"
-            onClick={() => alert("Xuất danh sách đơn hàng sang file Excel thành công!")}
-            className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-amber-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-          >
-            📊 Xuất Excel
-          </button>
         </div>
       </div>
 
-      {/* 2. Dải Thống Kê & Lọc Theo Tab Trạng Thái */}
+      {feedback && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+          ✓ {feedback}
+        </div>
+      )}
+      {errorMessage && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+          ⚠️ {errorMessage}
+        </div>
+      )}
+
+      {/* Tabs */}
       <div className="bg-white rounded-2xl p-2 border border-stone-200/90 shadow-xs flex items-center gap-1 overflow-x-auto no-scrollbar">
         {[
           { key: "ALL", label: "Tất cả", count: counts.all },
           { key: "PENDING", label: "Chờ xác nhận", count: counts.pending, alert: counts.pending > 0 },
           { key: "CONFIRMED", label: "Đã xác nhận", count: counts.confirmed },
-          { key: "PROCESSING", label: "Đang may / Đóng gói", count: counts.processing },
+          { key: "PROCESSING", label: "Đang đóng gói", count: counts.processing },
           { key: "SHIPPED", label: "Đang giao", count: counts.shipped },
           { key: "COMPLETED", label: "Hoàn tất", count: counts.completed },
           { key: "CANCELLED", label: "Đã hủy", count: counts.cancelled },
@@ -292,8 +220,8 @@ export default function DashboardOrdersPage() {
                 selectedStatusTab === tab.key
                   ? "bg-stone-950 text-amber-400 font-black"
                   : tab.alert
-                  ? "bg-rose-100 text-rose-800 font-bold"
-                  : "bg-stone-200 text-stone-700"
+                    ? "bg-rose-100 text-rose-800 font-bold"
+                    : "bg-stone-200 text-stone-700"
               }`}
             >
               {tab.count}
@@ -302,14 +230,14 @@ export default function DashboardOrdersPage() {
         ))}
       </div>
 
-      {/* 3. Thanh Tìm Kiếm & Bộ Lọc Nâng Cao */}
+      {/* Filter Bar */}
       <div className="bg-white rounded-2xl p-4 border border-stone-200/90 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-96">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo mã đơn (HMOOB, TAILOR), họ tên, SĐT..."
+            placeholder="Tìm theo mã đơn (HMOOB...), họ tên, SĐT..."
             className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:border-amber-700 bg-stone-50"
           />
           <span className="absolute left-3 top-2.5 text-stone-400 text-xs">🔍</span>
@@ -324,7 +252,6 @@ export default function DashboardOrdersPage() {
           )}
         </div>
 
-        {/* Lọc loại đơn: BUY / TAILOR / RENT */}
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <span className="text-xs text-stone-500 font-medium whitespace-nowrap">Phân loại:</span>
           <select
@@ -333,23 +260,23 @@ export default function DashboardOrdersPage() {
             className="px-3 py-2 text-xs rounded-xl border border-stone-300 bg-stone-50 text-stone-800 font-medium focus:outline-none focus:border-amber-700"
           >
             <option value="ALL">Tất cả loại đơn</option>
-            <option value="BUY">🛍️ Mua sắm bản địa</option>
-            <option value="TAILOR">✂️ May đo riêng theo số đo</option>
-            <option value="RENT">👘 Thuê trang phục lễ hội</option>
+            <option value="BUY">🛍️ Mua sắm / Mua đứt</option>
+            <option value="TAILOR">✂️ May đo</option>
+            <option value="RENT">👘 Thuê trang phục</option>
           </select>
         </div>
       </div>
 
-      {/* 4. Bảng Danh Sách Đơn Hàng */}
+      {/* Table */}
       <div className="bg-white rounded-3xl border border-stone-200/90 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase text-[10px] tracking-wider font-bold">
-                <th className="py-3 px-4">Mã Đơn & Thời Gian</th>
+                <th className="py-3 px-4">Mã Đơn &amp; Thời Gian</th>
                 <th className="py-3 px-4">Khách Hàng</th>
                 <th className="py-3 px-4">Phân Loại</th>
-                <th className="py-3 px-4">Sản Phẩm / Dịch Vụ</th>
+                <th className="py-3 px-4">Sản Phẩm / Ghi Chú</th>
                 <th className="py-3 px-4">Tổng Tiền</th>
                 <th className="py-3 px-4">Thanh Toán</th>
                 <th className="py-3 px-4">Trạng Thái</th>
@@ -357,7 +284,13 @@ export default function DashboardOrdersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {filteredOrders.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-stone-400 text-xs">
+                    Đang tải danh sách đơn hàng...
+                  </td>
+                </tr>
+              ) : filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-stone-400 text-xs">
                     Không tìm thấy đơn hàng nào phù hợp với điều kiện lọc.
@@ -368,7 +301,7 @@ export default function DashboardOrdersPage() {
                   const statusInfo = getStatusBadge(order.status);
                   return (
                     <tr
-                      key={order.id || order.order_code}
+                      key={order.id}
                       className="hover:bg-amber-50/30 transition-colors"
                     >
                       <td className="py-3.5 px-4 font-mono font-bold text-stone-900">
@@ -400,28 +333,20 @@ export default function DashboardOrdersPage() {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-md font-bold text-[10px] uppercase border ${
-                            order.order_type === "TAILOR"
-                              ? "bg-rose-50 text-rose-800 border-rose-200"
-                              : order.order_type === "RENT"
-                              ? "bg-purple-50 text-purple-800 border-purple-200"
-                              : "bg-stone-100 text-stone-800 border-stone-200"
-                          }`}
-                        >
-                          {order.order_type === "TAILOR"
-                            ? "✂️ May đo"
-                            : order.order_type === "RENT"
-                            ? "👘 Thuê đồ"
-                            : "🛍️ Mua sắm"}
+                        <span className="inline-block px-2 py-0.5 rounded-md font-bold text-[10px] uppercase border bg-stone-100 text-stone-800 border-stone-200">
+                          {order.order_type}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4 max-w-xs truncate text-stone-700">
                         {order.items && order.items.length > 0 ? (
-                          order.items.map((it) => it.name).join(", ")
+                          order.items
+                            .map((it) => `${it.product_name} (×${it.quantity})`)
+                            .join(", ")
                         ) : (
-                          <span className="text-stone-400 italic">{order.notes || "Chi tiết đơn hàng"}</span>
+                          <span className="text-stone-400 italic">
+                            {order.notes || "Chi tiết đơn hàng"}
+                          </span>
                         )}
                       </td>
 
@@ -438,15 +363,11 @@ export default function DashboardOrdersPage() {
                             order.payment_status === "PAID"
                               ? "text-emerald-700"
                               : order.payment_status === "FAILED"
-                              ? "text-rose-600"
-                              : "text-amber-800"
+                                ? "text-rose-600"
+                                : "text-amber-800"
                           }`}
                         >
-                          {order.payment_status === "PAID"
-                            ? "✓ Đã thanh toán"
-                            : order.payment_status === "FAILED"
-                            ? "✗ Thất bại"
-                            : "• Chưa thanh toán"}
+                          {order.payment_status}
                         </span>
                       </td>
 
@@ -467,7 +388,7 @@ export default function DashboardOrdersPage() {
                           }}
                           className="px-3 py-1 bg-stone-900 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                         >
-                          Xem & Sửa
+                          Xem &amp; Sửa
                         </button>
                       </td>
                     </tr>
@@ -479,14 +400,14 @@ export default function DashboardOrdersPage() {
         </div>
       </div>
 
-      {/* 5. Modal Xem Chi Tiết & Cập Nhật Trạng Thái Đơn Hàng */}
+      {/* Modal */}
       {isDetailModalOpen && selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-stone-200">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-stone-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between border-b border-stone-100 pb-3">
               <div>
                 <span className="text-[10px] uppercase tracking-wider text-amber-800 font-extrabold">
-                  Chi tiết đơn hàng nội bộ
+                  Chi tiết đơn hàng
                 </span>
                 <h3 className="text-xl font-serif font-black text-stone-900">
                   {selectedOrder.order_code}
@@ -501,7 +422,6 @@ export default function DashboardOrdersPage() {
               </button>
             </div>
 
-            {/* Thông tin khách hàng */}
             <div className="space-y-2 text-xs text-stone-700 bg-stone-50 p-4 rounded-2xl border border-stone-200/70">
               <div className="flex justify-between">
                 <span className="text-stone-400">Khách hàng:</span>
@@ -511,16 +431,32 @@ export default function DashboardOrdersPage() {
                 <span className="text-stone-400">Số điện thoại:</span>
                 <strong className="text-stone-900">{selectedOrder.customer_phone}</strong>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-stone-400">Địa chỉ giao:</span>
-                <span className="text-right text-stone-900 font-medium max-w-[260px]">
+                <span className="text-right text-stone-900 font-medium">
                   {selectedOrder.shipping_address}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-stone-400">Phương thức TT:</span>
-                <strong className="text-stone-900">{selectedOrder.payment_method}</strong>
+                <span className="text-stone-400">Thanh toán:</span>
+                <strong className="text-stone-900">
+                  {selectedOrder.payment_method} ({selectedOrder.payment_status})
+                </strong>
               </div>
+              {selectedOrder.items && selectedOrder.items.length > 0 && (
+                <div className="pt-2 border-t border-stone-200 space-y-1">
+                  <span className="text-stone-400 block">Danh sách sản phẩm:</span>
+                  {selectedOrder.items.map((it) => (
+                    <div key={it.id} className="flex justify-between font-medium text-stone-800">
+                      <span>
+                        {it.product_name}
+                        {it.size ? ` (${it.size})` : ""} × {it.quantity}
+                      </span>
+                      <span>{formatVND(it.subtotal)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {selectedOrder.notes && (
                 <div className="pt-2 border-t border-stone-200 text-stone-600">
                   <span className="text-stone-400 block mb-0.5">Ghi chú từ khách:</span>
@@ -531,7 +467,6 @@ export default function DashboardOrdersPage() {
               )}
             </div>
 
-            {/* Cập nhật trạng thái */}
             <div className="space-y-2">
               <label className="block text-xs font-bold text-stone-800">
                 Chuyển Trạng Thái Đơn Hàng:
@@ -544,8 +479,9 @@ export default function DashboardOrdersPage() {
                       <button
                         key={st}
                         type="button"
-                        onClick={() => handleUpdateStatus(st)}
-                        className={`py-2 px-1 text-center rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                        disabled={isSaving}
+                        onClick={() => handleUpdateOrder({ status: st })}
+                        className={`py-2 px-1 text-center rounded-xl text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-50 ${
                           selectedOrder.status === st
                             ? "bg-stone-900 text-white border-stone-900 shadow-xs"
                             : `${badge.style} hover:opacity-80`
@@ -559,7 +495,29 @@ export default function DashboardOrdersPage() {
               </div>
             </div>
 
-            {/* Footer hành động modal */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-stone-800">
+                Cập Nhật Thanh Toán:
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {(["PENDING", "PAID", "FAILED", "REFUNDED"] as const).map((ps) => (
+                  <button
+                    key={ps}
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => handleUpdateOrder({ payment_status: ps })}
+                    className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border cursor-pointer disabled:opacity-50 ${
+                      selectedOrder.payment_status === ps
+                        ? "bg-emerald-700 text-white border-emerald-700"
+                        : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                    }`}
+                  >
+                    {ps}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="pt-3 border-t border-stone-100 flex items-center justify-between">
               <span className="text-sm font-bold text-stone-900">
                 Tổng: <span className="text-amber-800">{formatVND(selectedOrder.total_amount)}</span>
@@ -569,7 +527,7 @@ export default function DashboardOrdersPage() {
                 onClick={() => setIsDetailModalOpen(false)}
                 className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs cursor-pointer shadow-xs transition-colors"
               >
-                Lưu & Đóng
+                Đóng
               </button>
             </div>
           </div>
