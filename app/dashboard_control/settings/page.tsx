@@ -10,9 +10,11 @@ import { MediaFile, MediaFolder, MediaType } from "@/types/media";
 import { SettingsToolbar } from "@/components/settings/SettingsToolbar";
 import { BrandingSection } from "@/components/settings/BrandingSection";
 import { StorefrontSections } from "@/components/settings/StorefrontSections";
+import { SearchSuggestionsSection } from "@/components/settings/SearchSuggestionsSection";
 import { SocialLinksSection } from "@/components/settings/SocialLinksSection";
 import { BusinessInfoSection } from "@/components/settings/BusinessInfoSection";
 import { DatabaseSettingsSection } from "@/components/settings/DatabaseSettingsSection";
+import { StaffSearchSuggestionsView } from "@/components/settings/StaffSearchSuggestionsView";
 import {
   VISIBILITY_TOGGLES,
   type BusinessFieldConfig,
@@ -21,7 +23,7 @@ import {
 } from "@/components/settings/settings-ui.config";
 
 export default function DashboardSettingsPage() {
-  const { isAuthenticated, isLoading: authLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, isAdmin, isStaffOrAdmin } = useAuth();
   const canManageSettings = !authLoading && isAuthenticated && isAdmin;
 
   const {
@@ -132,7 +134,7 @@ export default function DashboardSettingsPage() {
     );
   }
 
-  if (!isAuthenticated || !isAdmin) {
+  if (!isAuthenticated || !isStaffOrAdmin) {
     return (
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-2xl">
         <div className="bg-white rounded-3xl p-8 border border-rose-200 shadow-xs text-center space-y-4">
@@ -143,8 +145,7 @@ export default function DashboardSettingsPage() {
             Quyền Truy Cập Bị Từ Chối
           </h1>
           <p className="text-sm text-stone-600 leading-relaxed">
-            Chỉ tài khoản <strong>Quản trị viên (ROLE_ADMIN)</strong> mới được phép xem và thay
-            đổi biến cài đặt trang web (<code className="font-mono">site_settings</code>).
+            Chỉ tài khoản <strong>Quản trị viên / Nhân viên</strong> mới được phép truy cập trang cấu hình (<code className="font-mono">site_settings</code>).
           </p>
           <div className="flex items-center justify-center gap-3 pt-2">
             {!isAuthenticated && (
@@ -165,6 +166,10 @@ export default function DashboardSettingsPage() {
         </div>
       </main>
     );
+  }
+
+  if (!isAdmin) {
+    return <StaffSearchSuggestionsView />;
   }
 
   return (
@@ -232,6 +237,23 @@ export default function DashboardSettingsPage() {
         onToggle={handleToggle}
         onChangeBannerUrl={(nextUrl) => handleChangeField("homepageBannerUrl", nextUrl)}
         onOpenMediaPicker={setMediaPickerTarget}
+      />
+
+      <SearchSuggestionsSection
+        showSearchSuggestions={draftSettings.showSearchSuggestions}
+        suggestions={draftSettings.searchSuggestions}
+        isShowChanged={
+          draftSettings.showSearchSuggestions !== savedSettings.showSearchSuggestions
+        }
+        isListChanged={
+          draftSettings.searchSuggestions.length !== savedSettings.searchSuggestions.length ||
+          draftSettings.searchSuggestions.some(
+            (item, idx) => item !== savedSettings.searchSuggestions[idx]
+          )
+        }
+        onToggleShow={(nextVal) => handleChangeField("showSearchSuggestions", nextVal)}
+        onChangeSuggestions={(nextList) => handleChangeField("searchSuggestions", nextList)}
+        onValidationError={(message) => setNotice({ type: "error", text: message })}
       />
 
       <BrandingSection

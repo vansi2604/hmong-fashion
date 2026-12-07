@@ -18,13 +18,7 @@ export function Navbar() {
   const { totalItems } = useCart();
   const { settings } = useSettings();
 
-  const trendingTags = [
-    "Áo khoác thổ cẩm",
-    "Khăn batik sáp ong",
-    "Đầm linen cách tân",
-    "Vòng bạc Hmong",
-    "May đo bản Tả Van",
-  ];
+  const trendingTags = settings.searchSuggestions;
 
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-stone-200 shadow-xs">
@@ -64,7 +58,10 @@ export function Navbar() {
 
           {/* Large Marketplace Search Bar */}
           <div className="hidden sm:flex flex-1 max-w-3xl xl:max-w-4xl flex-col">
-            <SearchBar trendingTags={trendingTags} showTrendingBelow />
+            <SearchBar
+              trendingTags={trendingTags}
+              showTrendingBelow={settings.showSearchSuggestions}
+            />
           </div>
 
           {/* User & Cart Actions */}

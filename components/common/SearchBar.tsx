@@ -5,20 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useProductSearch } from "@/hooks/useProductSearch";
+import { useSettings } from "@/contexts/settings-context";
+import { DEFAULT_SEARCH_SUGGESTIONS } from "@/config/site-settings";
 import { getProductImageUrl, getCategoryLabel } from "@/utils/product.utils";
 import { formatVND } from "@/lib/utils";
 import type { Product } from "@/types/product";
 
 const RECENT_SEARCHES_KEY = "hmong_recent_searches";
 const MAX_RECENT_SEARCHES = 5;
-
-const DEFAULT_TRENDING_TAGS = [
-  "Áo khoác thổ cẩm",
-  "Khăn batik sáp ong",
-  "Đầm linen cách tân",
-  "Vòng bạc Hmong",
-  "May đo bản Tả Van",
-];
 
 const QUICK_CATEGORIES = [
   { label: "Truyền thống", href: "/products?category=TRADITIONAL", icon: "👘" },
@@ -85,12 +79,15 @@ export interface SearchBarProps {
 
 function SearchBarInner({
   initialQuery,
-  trendingTags = DEFAULT_TRENDING_TAGS,
+  trendingTags,
   showTrendingBelow = false,
   onNavigate,
   className = "",
 }: SearchBarProps & { initialQuery: string }) {
   const router = useRouter();
+  const { settings } = useSettings();
+  const effectiveTags = trendingTags ?? settings.searchSuggestions ?? DEFAULT_SEARCH_SUGGESTIONS;
+  const shouldShowSuggestions = settings.showSearchSuggestions && effectiveTags.length > 0;
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -304,23 +301,25 @@ function SearchBarInner({
               )}
 
               {/* Từ khóa nổi bật */}
-              <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                  Từ khóa nổi bật
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {trendingTags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => navigateToSearch(tag)}
-                      className="rounded-full bg-amber-50/70 hover:bg-amber-100 border border-amber-200/80 px-3 py-1 text-xs font-medium text-amber-900 transition-colors cursor-pointer"
-                    >
-                      🔥 {tag}
-                    </button>
-                  ))}
+              {shouldShowSuggestions && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                    Từ khóa nổi bật
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {effectiveTags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => navigateToSearch(tag)}
+                        className="rounded-full bg-amber-50/70 hover:bg-amber-100 border border-amber-200/80 px-3 py-1 text-xs font-medium text-amber-900 transition-colors cursor-pointer"
+                      >
+                        🔥 {tag}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Lối tắt danh mục */}
               <div className="pt-2 border-t border-stone-100 grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -478,10 +477,10 @@ function SearchBarInner({
       )}
 
       {/* Trending Tags bên dưới thanh tìm kiếm (Desktop) */}
-      {showTrendingBelow && (
+      {showTrendingBelow && shouldShowSuggestions && (
         <div className="flex items-center gap-2 mt-1.5 overflow-x-auto no-scrollbar text-[11px] text-stone-500">
           <span className="text-stone-400 font-medium">Gợi ý:</span>
-          {trendingTags.map((tag) => (
+          {effectiveTags.map((tag) => (
             <Link
               key={tag}
               href={`/products?search=${encodeURIComponent(tag)}`}

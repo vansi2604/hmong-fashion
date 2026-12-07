@@ -44,3 +44,14 @@ export interface PublicSiteSettingsResponse {
   settings: Record<string, unknown>;
   updated_at: string | null;
 }
+
+export interface SearchSuggestionsResponse {
+  show_search_suggestions: boolean;
+  suggestions: string[];
+  updated_at: string | null;
+}
+
+export interface SearchSuggestionsUpdatePayload {
+  show_search_suggestions?: boolean;
+  suggestions: string[];
+}

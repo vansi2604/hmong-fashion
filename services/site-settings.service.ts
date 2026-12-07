@@ -1,6 +1,8 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   PublicSiteSettingsResponse,
+  SearchSuggestionsResponse,
+  SearchSuggestionsUpdatePayload,
   SiteSettingBulkUpsertPayload,
   SiteSettingCreatePayload,
   SiteSettingQueryParams,
@@ -109,5 +111,29 @@ export const siteSettingsService = {
    */
   async deleteByKey(settingKey: string): Promise<void> {
     await apiClient.delete(`/site-settings/key/${encodeURIComponent(settingKey)}`);
+  },
+
+  /**
+   * [Staff & Admin] Lấy cấu hình gợi ý tìm kiếm nhanh
+   */
+  async getSearchSuggestions(): Promise<SearchSuggestionsResponse> {
+    const res = await apiClient.get<SearchSuggestionsResponse>(
+      "/site-settings/search-suggestions",
+      { cache: "no-store" }
+    );
+    return res.data;
+  },
+
+  /**
+   * [Staff & Admin] Cập nhật từ khóa gợi ý tìm kiếm nhanh
+   */
+  async updateSearchSuggestions(
+    payload: SearchSuggestionsUpdatePayload
+  ): Promise<SearchSuggestionsResponse> {
+    const res = await apiClient.put<SearchSuggestionsResponse>(
+      "/site-settings/search-suggestions",
+      payload
+    );
+    return res.data;
   },
 };
