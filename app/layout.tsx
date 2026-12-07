@@ -37,8 +37,12 @@ export default function RootLayout({
     <html
       lang="vi"
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900">
+      <body
+        className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900"
+        suppressHydrationWarning
+      >
         <SettingsProvider>
           <AuthProvider>
             <CartProvider>

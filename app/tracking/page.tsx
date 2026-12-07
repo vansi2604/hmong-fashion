@@ -502,7 +502,7 @@ function TrackingContent() {
                 <div className="flex justify-between gap-4">
                   <span className="text-stone-500">Địa chỉ giao:</span>
                   <span className="font-medium text-stone-800 text-right">
-                    {order.shipping_address}
+                    {order.shipping_address || "Nhận tại cửa hàng"}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -511,6 +511,21 @@ function TrackingContent() {
                     {order.payment_method} ({order.payment_status})
                   </strong>
                 </div>
+                {(order.shipment?.carrier || order.shipment?.tracking_code) && (
+                  <div className="flex justify-between gap-4 border-t border-stone-200 pt-2">
+                    <span className="text-stone-500">Vận chuyển:</span>
+                    <strong className="text-blue-800">
+                      {order.shipment?.carrier || "ĐVVC"}
+                      {order.shipment?.tracking_code ? ` • ${order.shipment.tracking_code}` : ""}
+                    </strong>
+                  </div>
+                )}
+                {order.staff_notes && (
+                  <div className="border-t border-stone-200 pt-2 text-stone-600">
+                    <span className="text-stone-500 block">Ghi chú từ cửa hàng:</span>
+                    <span className="italic">{order.staff_notes}</span>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4 border-t border-stone-200 pt-2">
                   <span className="text-stone-600 font-bold">Tổng cộng:</span>
                   <strong className="text-rose-700 text-sm">{formatVND(order.total_amount)}</strong>

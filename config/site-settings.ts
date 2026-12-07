@@ -70,6 +70,22 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   socialLinks: { ...DEFAULT_SOCIAL_LINKS },
 };
 
+export type BooleanSettingKey =
+  | "showTopUtilityBar"
+  | "showTrustBadgesStrip"
+  | "showVoucherStrip"
+  | "maintenanceMode";
+
+export type ImageSettingKey = "logoUrl" | "faviconUrl" | "homepageBannerUrl";
+
+export type StringSettingKey =
+  | "websiteName"
+  | "storeName"
+  | "hotline"
+  | "address"
+  | "bankAccount"
+  | ImageSettingKey;
+
 export const SITE_SETTING_META: Record<
   keyof SiteSettings,
   { settingType: "BOOLEAN" | "STRING" | "JSON"; description: string }
@@ -128,29 +144,7 @@ export const SITE_SETTING_META: Record<
   },
 };
 
-const BOOLEAN_KEYS: Array<
-  "showTopUtilityBar" | "showTrustBadgesStrip" | "showVoucherStrip" | "maintenanceMode"
-> = ["showTopUtilityBar", "showTrustBadgesStrip", "showVoucherStrip", "maintenanceMode"];
-
-const STRING_KEYS: Array<
-  | "websiteName"
-  | "storeName"
-  | "hotline"
-  | "address"
-  | "bankAccount"
-  | "logoUrl"
-  | "faviconUrl"
-  | "homepageBannerUrl"
-> = [
-  "websiteName",
-  "storeName",
-  "hotline",
-  "address",
-  "bankAccount",
-  "logoUrl",
-  "faviconUrl",
-  "homepageBannerUrl",
-];
+const ALL_SETTING_KEYS = Object.keys(SITE_SETTING_META) as Array<keyof SiteSettings>;
 
 const SOCIAL_KEYS: Array<keyof SocialLinks> = [
   "facebook",
@@ -245,21 +239,22 @@ export function mergeSiteSettings(
   };
   if (!rawInput) return merged;
 
-  for (const key of BOOLEAN_KEYS) {
-    if (key in rawInput && rawInput[key] !== undefined && rawInput[key] !== null) {
-      merged[key] = parseBooleanValue(rawInput[key], DEFAULT_SITE_SETTINGS[key]);
+  for (const key of ALL_SETTING_KEYS) {
+    if (!(key in rawInput) || rawInput[key] === undefined || rawInput[key] === null) {
+      continue;
     }
-  }
 
-  for (const key of STRING_KEYS) {
-    const val = rawInput[key];
-    if (typeof val === "string") {
-      merged[key] = val;
+    const meta = SITE_SETTING_META[key];
+    const rawVal = rawInput[key];
+
+    if (key === "socialLinks") {
+      merged.socialLinks = parseSocialLinks(rawVal);
+    } else if (meta.settingType === "BOOLEAN") {
+      const boolKey = key as BooleanSettingKey;
+      merged[boolKey] = parseBooleanValue(rawVal, DEFAULT_SITE_SETTINGS[boolKey]);
+    } else if (meta.settingType === "STRING" && typeof rawVal === "string") {
+      merged[key as StringSettingKey] = rawVal;
     }
-  }
-
-  if ("socialLinks" in rawInput && rawInput.socialLinks !== undefined && rawInput.socialLinks !== null) {
-    merged.socialLinks = parseSocialLinks(rawInput.socialLinks);
   }
 
   return merged;
@@ -276,7 +271,7 @@ export function mapSettingRecordsToSiteSettings(records: SiteSettingResponse[]):
 export function serializeSiteSettingsToBulkItems(
   settings: SiteSettings
 ): SiteSettingCreatePayload[] {
-  return (Object.keys(DEFAULT_SITE_SETTINGS) as Array<keyof SiteSettings>).map((key) => {
+  return ALL_SETTING_KEYS.map((key) => {
     const meta = SITE_SETTING_META[key];
     const value = settings[key];
     let serializedValue: string;
@@ -299,14 +294,14 @@ export function serializeSiteSettingsToBulkItems(
 }
 
 export function areSiteSettingsEqual(a: SiteSettings, b: SiteSettings): boolean {
-  for (const key of BOOLEAN_KEYS) {
-    if (a[key] !== b[key]) return false;
-  }
-  for (const key of STRING_KEYS) {
-    if (a[key] !== b[key]) return false;
-  }
-  for (const key of SOCIAL_KEYS) {
-    if (a.socialLinks[key] !== b.socialLinks[key]) return false;
+  for (const key of ALL_SETTING_KEYS) {
+    if (key === "socialLinks") {
+      for (const socialKey of SOCIAL_KEYS) {
+        if (a.socialLinks[socialKey] !== b.socialLinks[socialKey]) return false;
+      }
+    } else if (a[key] !== b[key]) {
+      return false;
+    }
   }
   return true;
 }

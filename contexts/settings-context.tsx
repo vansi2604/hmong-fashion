@@ -6,6 +6,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   ReactNode,
 } from "react";
@@ -34,14 +35,24 @@ interface SettingsContextType {
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
+const PASSIVE_REFRESH_COOLDOWN_MS = 3000;
 
-export function SettingsProvider({ children }: { children: ReactNode }) {
+interface SettingsProviderProps {
+  children: ReactNode;
+  initialSettings?: SiteSettings;
+}
+
+export function SettingsProvider({ children, initialSettings }: SettingsProviderProps) {
   const pathname = usePathname();
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [settings, setSettings] = useState<SiteSettings>(
+    initialSettings ? mergeSiteSettings(initialSettings) : DEFAULT_SITE_SETTINGS
+  );
+  const [isLoaded, setIsLoaded] = useState(Boolean(initialSettings));
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const prevWebsiteNameRef = useRef<string>(DEFAULT_SITE_SETTINGS.websiteName);
+  const refreshPromiseRef = useRef<Promise<SiteSettings> | null>(null);
+  const lastRefreshAtRef = useRef<number>(0);
 
   const broadcastSync = useCallback((nextSettings: SiteSettings) => {
     if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
@@ -57,22 +68,33 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshSettings = useCallback(async (): Promise<SiteSettings> => {
-    setIsRefreshing(true);
-    try {
-      const publicData = await siteSettingsService.getPublic();
-      const merged = mergeSiteSettings(publicData.settings);
-      setSettings(merged);
-      writeStoredSiteSettings(merged);
-      setLastSyncedAt(publicData.updated_at || new Date().toISOString());
-      return merged;
-    } catch {
-      const fallback = readStoredSiteSettings();
-      setSettings(fallback);
-      return fallback;
-    } finally {
-      setIsRefreshing(false);
-      setIsLoaded(true);
+    if (refreshPromiseRef.current) {
+      return refreshPromiseRef.current;
     }
+
+    const requestPromise = (async () => {
+      setIsRefreshing(true);
+      lastRefreshAtRef.current = Date.now();
+      try {
+        const publicData = await siteSettingsService.getPublic();
+        const merged = mergeSiteSettings(publicData.settings);
+        setSettings(merged);
+        writeStoredSiteSettings(merged);
+        setLastSyncedAt(publicData.updated_at || new Date().toISOString());
+        return merged;
+      } catch {
+        const fallback = readStoredSiteSettings();
+        setSettings(fallback);
+        return fallback;
+      } finally {
+        setIsRefreshing(false);
+        setIsLoaded(true);
+        refreshPromiseRef.current = null;
+      }
+    })();
+
+    refreshPromiseRef.current = requestPromise;
+    return requestPromise;
   }, []);
 
   useEffect(() => {
@@ -111,9 +133,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
 
     const handleFocusOrVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refreshSettings();
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRefreshAtRef.current < PASSIVE_REFRESH_COOLDOWN_MS) {
+        return;
       }
+      void refreshSettings();
     };
 
     let channel: BroadcastChannel | null = null;
@@ -224,19 +248,31 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     prevWebsiteNameRef.current = nextName;
   }, [isLoaded, settings.websiteName, pathname]);
 
+  const contextValue = useMemo<SettingsContextType>(
+    () => ({
+      settings,
+      isLoaded,
+      isRefreshing,
+      lastSyncedAt,
+      refreshSettings,
+      applyLocalSettings,
+      updateSettings,
+      resetSettings,
+    }),
+    [
+      settings,
+      isLoaded,
+      isRefreshing,
+      lastSyncedAt,
+      refreshSettings,
+      applyLocalSettings,
+      updateSettings,
+      resetSettings,
+    ]
+  );
+
   return (
-    <SettingsContext.Provider
-      value={{
-        settings,
-        isLoaded,
-        isRefreshing,
-        lastSyncedAt,
-        refreshSettings,
-        applyLocalSettings,
-        updateSettings,
-        resetSettings,
-      }}
-    >
+    <SettingsContext.Provider value={contextValue}>
       {children}
     </SettingsContext.Provider>
   );

@@ -566,8 +566,19 @@ function OrdersContent() {
                       )}
                       <p className="text-xs text-stone-500">
                         Thanh toán: {order.payment_method} ({order.payment_status}) • Giao tới:{" "}
-                        {order.shipping_address}
+                        {order.shipping_address || "Nhận tại cửa hàng"}
                       </p>
+                      {(order.shipment?.carrier || order.shipment?.tracking_code) && (
+                        <p className="text-[11px] font-semibold text-blue-800">
+                          🚚 Vận chuyển: {order.shipment?.carrier || "ĐVVC"}
+                          {order.shipment?.tracking_code ? ` • Mã vận đơn: ${order.shipment.tracking_code}` : ""}
+                        </p>
+                      )}
+                      {order.staff_notes && (
+                        <p className="text-[11px] text-stone-600 italic">
+                          Ghi chú shop: {order.staff_notes}
+                        </p>
+                      )}
                     </div>
 
                     <div className="md:col-span-4 flex flex-col md:items-end justify-center space-y-1.5 border-t md:border-t-0 pt-3 md:pt-0 border-stone-100">
